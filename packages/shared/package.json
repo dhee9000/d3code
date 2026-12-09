@@ -484,6 +484,10 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./appFlavor": {
+      "types": "./src/appFlavor.ts",
+      "import": "./src/appFlavor.ts"
+    },
     "./desktopAppControl": {
       "types": "./src/desktopAppControl.ts",
       "import": "./src/desktopAppControl.ts"
