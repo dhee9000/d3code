@@ -1,0 +1,67 @@
+name: D3 Code desktop build
+
+# Fork-only: builds the unsigned D3 flavor of the macOS app, the same way a
+# local `vp run dist:d3:dmg` does, and uploads it as a workflow artifact.
+# Push a `d3-build-*` tag to run it; workflow_dispatch works once this file is
+# on the default branch.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "d3-build-*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d3-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build D3 Code (macOS arm64)
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      # checkout's credential cleanup runs submodule foreach, which fails on
+      # the orphaned gitlinks in the vendored .repos tree.
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      # An update feed is only baked in when a repository is named, and Actions
+      # names this one. Without a feed the app never replaces itself.
+      - name: Build D3 Code
+        shell: bash
+        env:
+          T3CODE_APP_FLAVOR: d3
+          T3CODE_TELEMETRY_CHANNEL: dev
+        run: |
+          set -euo pipefail
+          unset GITHUB_REPOSITORY
+          base_version="$(node -p "require('./apps/desktop/package.json').version")"
+          export T3CODE_DESKTOP_VERSION="${base_version}-d3.${GITHUB_RUN_NUMBER}"
+          vp run dist:desktop:artifact --platform mac --target dmg --arch arm64
+
+      - name: Upload app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: d3-code-macos-arm64
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 14
