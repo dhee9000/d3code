@@ -202,6 +202,14 @@ import {
 } from "./review.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
 import {
+  Bot,
+  BotError,
+  BotIdInput,
+  BotListResult,
+  BotOpenChatResult,
+  BotSaveInput,
+} from "./bots.ts";
+import {
   ThreadStatusSummaryError,
   ThreadStatusSummaryInput,
   ThreadStatusSummaryResult,
@@ -632,6 +640,10 @@ export const WS_METHODS = {
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
   serverThreadStatusSummary: "server.threadStatusSummary",
+  botsList: "bots.list",
+  botsSave: "bots.save",
+  botsDelete: "bots.delete",
+  botsOpenChat: "bots.openChat",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
@@ -806,6 +818,29 @@ const WsServerRemoveKeybindingRpc = Rpc.make(WS_METHODS.serverRemoveKeybinding, 
   payload: ServerRemoveKeybindingInput,
   success: ServerRemoveKeybindingResult,
   error: Schema.Union([KeybindingsConfigError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsListRpc = Rpc.make(WS_METHODS.botsList, {
+  payload: Schema.Struct({}),
+  success: BotListResult,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsSaveRpc = Rpc.make(WS_METHODS.botsSave, {
+  payload: BotSaveInput,
+  success: Bot,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsDeleteRpc = Rpc.make(WS_METHODS.botsDelete, {
+  payload: BotIdInput,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsOpenChatRpc = Rpc.make(WS_METHODS.botsOpenChat, {
+  payload: BotIdInput,
+  success: BotOpenChatResult,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
 });
 
 const WsServerThreadStatusSummaryRpc = Rpc.make(WS_METHODS.serverThreadStatusSummary, {
@@ -2732,6 +2767,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
   WsServerThreadStatusSummaryRpc,
+  WsBotsListRpc,
+  WsBotsSaveRpc,
+  WsBotsDeleteRpc,
+  WsBotsOpenChatRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
   WsServerUpdateProviderRpc,

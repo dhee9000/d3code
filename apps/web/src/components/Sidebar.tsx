@@ -1,3 +1,7 @@
+import {
+  resolveThreadListStatus,
+  type ThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -231,8 +235,6 @@ import {
   planSidebarThreadDrop,
   reduceSidebarProjectScopeMenuState,
   resolveAdjacentThreadId,
-  resolveSidebarRowStatus,
-  type SidebarThreadStatus,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -1017,7 +1019,7 @@ const attentionDirectionFromCommand = (command: string | null | undefined) =>
       ? "previous"
       : null;
 
-const ATTENTION_STATUSES: ReadonlySet<SidebarThreadStatus> = new Set([
+const ATTENTION_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
   "approval",
   "input",
   "request",
@@ -3503,7 +3505,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         // needs attention is not in the list, so the jump starts from the list's end.
         const attentionKeys = orderedRowKeys.filter((rowKey) => {
           const thread = threadByKey.get(rowKey);
-          return thread !== undefined && ATTENTION_STATUSES.has(resolveSidebarRowStatus(thread));
+          return thread !== undefined && ATTENTION_STATUSES.has(resolveThreadListStatus(thread));
         });
         navigateToRowKey(
           resolveAdjacentThreadId({

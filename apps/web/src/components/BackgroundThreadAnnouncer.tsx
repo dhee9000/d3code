@@ -6,6 +6,8 @@ import type { AtomRegistry } from "effect/reactivity";
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import { createLiveRegion } from "../hooks/useLiveRegion";
+import { getClientSettings } from "../hooks/useSettings";
+import { speak } from "../speech/speechOutput";
 import { liveShellEnvironmentIdsAtom } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "../threadRoutes";
@@ -59,7 +61,9 @@ export function startBackgroundThreadAnnouncements(
     }
     const next = nextBackgroundThreadAnnouncement(memory, snapshots, openThreadKey);
     memory = next.memory;
-    if (next.announcement !== null) backgroundThreadLiveRegion.announce(next.announcement);
+    if (next.announcement === null) return;
+    backgroundThreadLiveRegion.announce(next.announcement);
+    if (getClientSettings().announceAttentionEnabled) speak(next.announcement);
   };
 
   // The draft store changes on every keystroke; only a new open thread matters here.

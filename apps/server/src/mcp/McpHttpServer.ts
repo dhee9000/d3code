@@ -100,6 +100,8 @@ import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as ThreadStatusHandlers from "./toolkits/threadStatus/handlers.ts";
 import { ThreadStatusToolkit } from "./toolkits/threadStatus/tools.ts";
+import * as BotsHandlers from "./toolkits/bots/handlers.ts";
+import { BotsToolkit } from "./toolkits/bots/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
 import {
   PreviewSnapshotTool,
@@ -1577,6 +1579,7 @@ export const layerOrchestratorToolkit = toolkitRegistration(
 ).pipe(Layer.provide(OrchestratorMcpService.layer), Layer.provide(ThreadMetadataMcpService.layer));
 
 export const layerThreadToolkit = toolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
+const layerBotsToolkit = toolkitRegistration(BotsToolkit, BotsHandlers.layer);
 const layerThreadStatusToolkit = toolkitRegistration(
   ThreadStatusToolkit,
   ThreadStatusHandlers.layer,
@@ -1679,6 +1682,7 @@ export const layerTools = Layer.mergeAll(
   layerOrchestratorToolkit,
   layerThreadToolkit,
   layerThreadStatusToolkit,
+  layerBotsToolkit,
   layerWorkflowToolkit,
   layerAttachmentToolkit,
   layerProjectRegistration,

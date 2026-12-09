@@ -310,7 +310,6 @@ import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
-import { threadEnvironment } from "../state/threads";
 import { speak } from "../speech/speechOutput";
 import { spokenApproval, spokenUserInput } from "../speech/spokenRequests";
 import {
@@ -580,6 +579,16 @@ function createPromptHistoryReader(input: {
   };
 }
 const ACCEPT_CONFIRM_WINDOW_MS = 8_000;
+const UNRESOLVED_ITEM_STATUSES: ReadonlySet<string> = new Set(["pending", "running", "waiting"]);
+
+// A file change has no link to its approval; the ones still open are the ones being asked about.
+function unresolvedFileChangeNames(
+  rows: ReturnType<typeof useQuietThreadVisibleTurnItems>,
+): ReadonlyArray<string> {
+  return (rows ?? []).flatMap(({ item }) =>
+    item.type === "file_change" && UNRESOLVED_ITEM_STATUSES.has(item.status) ? [item.fileName] : [],
+  );
+}
 
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
@@ -2216,7 +2225,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const readActiveThreadStatus = async () => {
     if (!activeThread) return;
-    speak(gt("Checking."));
+    speak(gt`Checking.`);
     const result = await threadStatusSummary({
       environmentId,
       input: { threadId: activeThread.id },
@@ -2225,9 +2234,9 @@ export default function ChatView(props: ChatViewProps) {
       if (isAtomCommandInterrupted(result)) return;
       const message =
         thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-        gt("Could not summarize the thread.");
+        gt`Could not summarize the thread.`;
       speak(message);
-      toastManager.add({ type: "error", title: gt("Thread status"), description: message });
+      toastManager.add({ type: "error", title: gt`Thread status`, description: message });
       return;
     }
     speak(result.value.summary);
@@ -3327,13 +3336,13 @@ export default function ChatView(props: ChatViewProps) {
             Date.now() - armed.at < ACCEPT_CONFIRM_WINDOW_MS
           ) {
             armedApprovalRef.current = null;
-            speak(gt("Approved."));
+            speak(gt`Approved.`);
             void onRespondToApprovalStable(activePendingApproval.requestId, "accept");
             return;
           }
           armedApprovalRef.current = { requestId: activePendingApproval.requestId, at: Date.now() };
           speak(
-            `${spokenApproval(activePendingApproval, m)} ${gt("Press accept again to approve.")}`,
+            `${spokenApproval(activePendingApproval, m, activePendingApproval.requestKind === "file-change" ? unresolvedFileChangeNames(serverVisibleTurnItems) : [])} ${gt`Press accept again to approve.`}`,
           );
           return;
         }
@@ -3348,7 +3357,7 @@ export default function ChatView(props: ChatViewProps) {
         if (activePendingApproval) {
           if (activePendingApproval.responseCapability !== "live") return false;
           armedApprovalRef.current = null;
-          speak(gt("Declined."));
+          speak(gt`Declined.`);
           void onRespondToApprovalStable(activePendingApproval.requestId, "decline");
           return;
         }

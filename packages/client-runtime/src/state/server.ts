@@ -2156,6 +2156,10 @@ export function createServerEnvironmentAtoms<R, E>(
         );
       },
     }),
+    bots: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:bots",
+      tag: WS_METHODS.botsList,
+    }),
     scheduledTaskWebhookDeliveries: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:scheduled-task:webhook-deliveries",
       tag: WS_METHODS.scheduledTasksListWebhookDeliveries,
@@ -2539,6 +2543,18 @@ export function createServerEnvironmentAtoms<R, E>(
     signalProcess: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:signal-process",
       tag: WS_METHODS.serverSignalProcess,
+    }),
+    saveBot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:save",
+      tag: WS_METHODS.botsSave,
+    }),
+    deleteBot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:delete",
+      tag: WS_METHODS.botsDelete,
+    }),
+    openBotChat: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:bots:open-chat",
+      tag: WS_METHODS.botsOpenChat,
     }),
     upsertScheduledTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:upsert",

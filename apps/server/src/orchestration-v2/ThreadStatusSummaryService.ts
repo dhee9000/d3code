@@ -79,6 +79,8 @@ const APPROVAL_LABELS: Readonly<Record<string, string>> = {
   dynamic_tool_call: "call a tool",
 };
 
+const UNRESOLVED_ITEM_STATUSES: ReadonlySet<string> = new Set(["pending", "running", "waiting"]);
+
 /** The pending request flattened to text an owner can answer from, or undefined when nothing waits. */
 export function describePendingRequest(
   projection: Pick<OrchestrationV2ThreadProjection, "runtimeRequests" | "turnItems">,
@@ -104,9 +106,18 @@ export function describePendingRequest(
   );
   const action = APPROVAL_LABELS[request.kind] ?? "take an action";
   if (item?.type !== "approval_request") return `The agent asked to ${action}.`;
+  // A file change has no link to its approval; the ones still open are the ones being asked about.
+  const files =
+    request.kind === "file-change"
+      ? projection.turnItems.flatMap((candidate) =>
+          candidate.type === "file_change" && UNRESOLVED_ITEM_STATUSES.has(candidate.status)
+            ? [candidate.fileName]
+            : [],
+        )
+      : [];
   return [
     `The agent asked to ${action}.`,
-    item.prompt,
+    files.length > 0 ? `Files: ${files.join(", ")}` : item.prompt,
     item.reason === undefined ? undefined : `Reason: ${item.reason}`,
   ]
     .filter((line): line is string => line !== undefined && line.length > 0)

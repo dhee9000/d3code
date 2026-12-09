@@ -549,16 +549,16 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`In-app notifications`]
       : []),
     ...(settings.gamepadEnabled !== DEFAULT_UNIFIED_SETTINGS.gamepadEnabled
-      ? [gt("Game controller")]
+      ? [gt`Game controller`]
       : []),
     ...(JSON.stringify(settings.gamepadBindings) !==
     JSON.stringify(DEFAULT_UNIFIED_SETTINGS.gamepadBindings)
-      ? [gt("Controller buttons")]
+      ? [gt`Controller buttons`]
       : []),
     ...(settings.speechOutputRate !== DEFAULT_UNIFIED_SETTINGS.speechOutputRate ||
     settings.speechOutputVoice !== DEFAULT_UNIFIED_SETTINGS.speechOutputVoice ||
     settings.announceAttentionEnabled !== DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled
-      ? [gt("Spoken status")]
+      ? [gt`Spoken status`]
       : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
       ? [gt`Project Grouping`]

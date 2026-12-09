@@ -75,6 +75,25 @@ it("flattens the pending approval or question to text the owner can answer from"
     ),
     "The agent asked to run a command.\npnpm test\nReason: Verify the fix",
   );
+  // "Changed files" says nothing aloud; the open file changes are what is being asked about.
+  assert.strictEqual(
+    describePendingRequest(
+      projection(
+        [{ id: "f1", kind: "file-change", status: "pending" }],
+        [
+          { type: "file_change", status: "completed", fileName: "src/old.ts" },
+          { type: "file_change", status: "pending", fileName: "src/auth.ts" },
+          {
+            type: "approval_request",
+            requestId: "f1",
+            requestKind: "file-change",
+            prompt: "Changed files",
+          },
+        ],
+      ),
+    ),
+    "The agent asked to change a file.\nFiles: src/auth.ts",
+  );
   assert.strictEqual(
     describePendingRequest(
       projection(

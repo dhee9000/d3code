@@ -101,7 +101,7 @@ function dispatchKey(type: "keydown" | "keyup", command: KeybindingCommand): voi
       warnedUnbound.add(command);
       toastManager.add({
         type: "warning",
-        title: m(msg("No keyboard shortcut for {command}", { command: commandLabel(command) })),
+        title: m(msg`No keyboard shortcut for ${{ command: commandLabel(command) }}`),
         description: m(msg("Give it one in Settings → Keybindings so the controller can use it.")),
       });
     }

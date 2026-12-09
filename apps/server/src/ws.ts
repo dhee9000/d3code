@@ -153,6 +153,8 @@ import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
 import * as ThreadStatusSummaryService from "./orchestration-v2/ThreadStatusSummaryService.ts";
+import * as BotService from "./bots/BotService.ts";
+import * as BotStore from "./bots/BotStore.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
@@ -2132,6 +2134,8 @@ export const layerWsRpc = (
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
       const acpRegistryCatalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
       const threadStatusSummary = yield* ThreadStatusSummaryService.ThreadStatusSummaryService;
+      const botStore = yield* BotStore.BotStore;
+      const botService = yield* BotService.BotService;
       const acpRegistryRuntimeCoordinator =
         yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
       const acpRegistrySessions = yield* AcpRegistrySessions.AcpRegistrySessions;
@@ -3222,6 +3226,10 @@ export const layerWsRpc = (
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
         [WS_METHODS.serverThreadStatusSummary]: (input) =>
           threadStatusSummary.summarize(input.threadId),
+        [WS_METHODS.botsList]: (_input) => Effect.map(botStore.list, (bots) => ({ bots })),
+        [WS_METHODS.botsSave]: (input) => botStore.save(input),
+        [WS_METHODS.botsDelete]: (input) => botStore.remove(input.id),
+        [WS_METHODS.botsOpenChat]: (input) => botService.openChat(input.id),
         [WS_METHODS.serverGetConfig]: (_input) =>
           loadServerConfig({
             usageLimitsCommand: false,

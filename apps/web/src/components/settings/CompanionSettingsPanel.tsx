@@ -67,11 +67,11 @@ function CommandSelect({
     >
       <SelectTrigger size="sm" aria-label={label} className="w-56">
         <SelectValue>
-          {value === undefined ? gt("Nothing") : commandLabel(value, messages)}
+          {value === undefined ? gt`Nothing` : commandLabel(value, messages)}
         </SelectValue>
       </SelectTrigger>
       <SelectPopup align="end" alignItemWithTrigger={false}>
-        <SelectItem value={NONE}>{gt("Nothing")}</SelectItem>
+        <SelectItem value={NONE}>{gt`Nothing`}</SelectItem>
         {options.map((command) => (
           <SelectItem key={command} value={command}>
             {commandLabel(command, messages)}
@@ -136,34 +136,28 @@ export function CompanionSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="companion-controller" title={gt("Game controller")}>
+      <SettingsSection id="companion-controller" title={gt`Game controller`}>
         <SettingsRow
           {...setting("companion-controller")}
-          description={gt(
-            "Use a Bluetooth game controller as a second keyboard. Each button runs a command while this window is in front.",
-          )}
+          description={gt`Use a Bluetooth game controller as a second keyboard. Each button runs a command while this window is in front.`}
           status={
             connected.length === 0
-              ? gt("No controller detected. Pair one and press any button.")
+              ? gt`No controller detected. Pair one and press any button.`
               : connected.join(", ")
           }
           control={
             <Switch
               checked={settings.gamepadEnabled}
-              aria-label={gt("Enable game controller")}
+              aria-label={gt`Enable game controller`}
               onCheckedChange={(checked) => void updateClientSettings({ gamepadEnabled: checked })}
             />
           }
         />
         <SettingsRow
           {...setting("companion-bindings")}
-          description={gt(
-            "A short press runs the press command on release. Holding runs the hold command instead. A button with only a press command passes the whole press through, which is what dictation's hold mode needs.",
-          )}
+          description={gt`A short press runs the press command on release. Holding runs the hold command instead. A button with only a press command passes the whole press through, which is what dictation's hold mode needs.`}
           status={
-            lastButton === null
-              ? undefined
-              : gt("Last pressed: button {button}", { button: String(lastButton.button) })
+            lastButton === null ? undefined : gt`Last pressed: button ${String(lastButton.button)}`
           }
         >
           <div className="flex flex-col gap-2 px-3 pb-3 sm:px-4">
@@ -181,24 +175,24 @@ export function CompanionSettingsPanel() {
                   variant={learningRow === index ? "default" : "outline"}
                   onClick={() => setLearningRow(learningRow === index ? null : index)}
                 >
-                  {learningRow === index ? gt("Press a button…") : gt("Learn")}
+                  {learningRow === index ? gt`Press a button…` : gt`Learn`}
                 </Button>
-                <span className="text-xs text-muted-foreground">{gt("Press")}</span>
+                <span className="text-xs text-muted-foreground">{gt`Press`}</span>
                 <CommandSelect
                   value={binding.press}
-                  label={gt("Command on press")}
+                  label={gt`Command on press`}
                   onChange={(press) => updateBinding(index, { press })}
                 />
-                <span className="text-xs text-muted-foreground">{gt("Hold")}</span>
+                <span className="text-xs text-muted-foreground">{gt`Hold`}</span>
                 <CommandSelect
                   value={binding.hold}
-                  label={gt("Command on hold")}
+                  label={gt`Command on hold`}
                   onChange={(hold) => updateBinding(index, { hold })}
                 />
                 <Button
                   size="icon-micro"
                   variant="ghost-muted"
-                  aria-label={gt("Remove binding")}
+                  aria-label={gt`Remove binding`}
                   onClick={() =>
                     saveBindings(bindings.filter((_, candidate) => candidate !== index))
                   }
@@ -232,18 +226,16 @@ export function CompanionSettingsPanel() {
           </div>
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection id="companion-speech" title={gt("Spoken status")}>
+      <SettingsSection id="companion-speech" title={gt`Spoken status`}>
         <SettingsRow
           {...setting("companion-speech")}
-          description={gt(
-            "Read a thread's status aloud on demand, and announce threads that need you as it happens.",
-          )}
-          status={speechAvailable ? undefined : gt("This browser cannot speak.")}
+          description={gt`Read a thread's status aloud on demand, and announce threads that need you as it happens.`}
+          status={speechAvailable ? undefined : gt`This browser cannot speak.`}
           control={
             <Switch
               checked={settings.announceAttentionEnabled}
               disabled={!speechAvailable}
-              aria-label={gt("Announce threads that need attention")}
+              aria-label={gt`Announce threads that need attention`}
               onCheckedChange={(checked) =>
                 void updateClientSettings({ announceAttentionEnabled: checked })
               }
@@ -251,7 +243,7 @@ export function CompanionSettingsPanel() {
           }
         />
         <SettingsRow
-          title={gt("Voice")}
+          title={gt`Voice`}
           control={
             <Select
               value={settings.speechOutputVoice === "" ? NONE : settings.speechOutputVoice}
@@ -261,15 +253,15 @@ export function CompanionSettingsPanel() {
                   void updateClientSettings({ speechOutputVoice: value === NONE ? "" : value });
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt("Speech voice")} className="max-w-72">
+              <SelectTrigger size="sm" aria-label={gt`Speech voice`} className="max-w-72">
                 <SelectValue>
                   {settings.speechOutputVoice === ""
-                    ? gt("System default")
+                    ? gt`System default`
                     : settings.speechOutputVoice}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value={NONE}>{gt("System default")}</SelectItem>
+                <SelectItem value={NONE}>{gt`System default`}</SelectItem>
                 {voices.map((voice) => (
                   <SelectItem key={voice.voiceURI} value={voice.name}>
                     {voice.name} <span className="text-xs text-muted-foreground">{voice.lang}</span>
@@ -280,7 +272,7 @@ export function CompanionSettingsPanel() {
           }
         />
         <SettingsRow
-          title={gt("Speaking rate")}
+          title={gt`Speaking rate`}
           control={
             <div className="flex items-center gap-2">
               <Select
@@ -290,7 +282,7 @@ export function CompanionSettingsPanel() {
                   if (value) void updateClientSettings({ speechOutputRate: Number(value) });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Speaking rate")}>
+                <SelectTrigger size="sm" aria-label={gt`Speaking rate`}>
                   <SelectValue>{`${settings.speechOutputRate}×`}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -306,7 +298,7 @@ export function CompanionSettingsPanel() {
                 variant="outline"
                 disabled={!speechAvailable}
                 onClick={() =>
-                  speak(gt("The agent finished the auth refactor and is waiting for you."))
+                  speak(gt`The agent finished the auth refactor and is waiting for you.`)
                 }
               >
                 <Volume2Icon className="size-3.5" />
