@@ -24,6 +24,7 @@ import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalo
 import { isMuseUsageLimitFailure } from "./usageLimits.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import {
+  generatedStatusSummary,
   generatedThreadTitle,
   investigationUnsupported,
   timeoutResponse,
@@ -33,6 +34,7 @@ import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
+  buildThreadStatusSummaryPrompt,
   buildThreadTitlePrompt,
 } from "@t3tools/provider-core/server/textGenerationPrompts";
 import {
@@ -397,6 +399,15 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     });
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
+  const generateThreadStatusSummary: ProviderTextGeneration["generateThreadStatusSummary"] =
+    Effect.fn("MuseTextGeneration.generateThreadStatusSummary")(function* (input) {
+      const generated = yield* runMuseJson({
+        operation: "generateThreadStatusSummary",
+        ...buildThreadStatusSummaryPrompt(input),
+        modelSelection: input.modelSelection,
+      });
+      return { summary: yield* generatedStatusSummary(generated.summary) };
+    });
   return {
     generateCommitMessage,
     generatePrContent,
@@ -404,5 +415,6 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateThreadStatusSummary,
   } satisfies ProviderTextGeneration;
 });

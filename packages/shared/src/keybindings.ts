@@ -150,6 +150,12 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+s", command: "thread.settle", when: "!terminalFocus" },
   { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },
   { key: "mod+z", command: "thread.undo", when: "!terminalFocus && !editableFocus" },
+  { key: "mod+shift+r", command: "thread.readStatus", when: "!terminalFocus" },
+  { key: "mod+shift+i", command: "thread.nextAttention", when: "!terminalFocus" },
+  { key: "mod+shift+u", command: "thread.previousAttention", when: "!terminalFocus" },
+  { key: "mod+alt+y", command: "request.accept", when: "!terminalFocus" },
+  { key: "mod+alt+x", command: "request.decline", when: "!terminalFocus" },
+  { key: "mod+alt+v", command: "announce.toggle", when: "!terminalFocus" },
   ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
     key: `mod+${index + 1}`,
     command,

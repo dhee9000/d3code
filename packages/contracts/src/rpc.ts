@@ -189,6 +189,7 @@ import {
   VcsStatusSubscriptionInput,
   VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
+  TextGenerationError,
 } from "./git.ts";
 import {
   ReviewBranchCommitsInput,
@@ -200,6 +201,11 @@ import {
   ReviewDiffPreviewResult,
 } from "./review.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
+import {
+  ThreadStatusSummaryError,
+  ThreadStatusSummaryInput,
+  ThreadStatusSummaryResult,
+} from "./threadStatusSummary.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -625,6 +631,7 @@ export const WS_METHODS = {
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
+  serverThreadStatusSummary: "server.threadStatusSummary",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
@@ -799,6 +806,16 @@ const WsServerRemoveKeybindingRpc = Rpc.make(WS_METHODS.serverRemoveKeybinding, 
   payload: ServerRemoveKeybindingInput,
   success: ServerRemoveKeybindingResult,
   error: Schema.Union([KeybindingsConfigError, EnvironmentAuthorizationError]),
+});
+
+const WsServerThreadStatusSummaryRpc = Rpc.make(WS_METHODS.serverThreadStatusSummary, {
+  payload: ThreadStatusSummaryInput,
+  success: ThreadStatusSummaryResult,
+  error: Schema.Union([
+    ThreadStatusSummaryError,
+    TextGenerationError,
+    EnvironmentAuthorizationError,
+  ]),
 });
 
 const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
@@ -2714,6 +2731,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
+  WsServerThreadStatusSummaryRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
   WsServerUpdateProviderRpc,

@@ -12,6 +12,7 @@ import {
   buildCommitMessagePrompt,
   buildPrContentPrompt,
   buildReviewGuidePrompt,
+  buildThreadStatusSummaryPrompt,
   buildThreadTitlePrompt,
 } from "./textGenerationPrompts.ts";
 import {
@@ -111,6 +112,22 @@ export const generatedThreadTitle = (raw: string) => {
         }),
       )
     : Effect.succeed(title);
+};
+
+/** Spoken text: markdown and code markers would be read out as symbols or silently dropped. */
+export const generatedStatusSummary = (raw: string) => {
+  const summary = raw
+    .replace(/[`*_#>]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return summary.length === 0
+    ? Effect.fail(
+        new TextGenerationError({
+          operation: "generateThreadStatusSummary",
+          detail: "The model returned an empty status summary.",
+        }),
+      )
+    : Effect.succeed(summary);
 };
 
 export function fromRunner(
@@ -233,6 +250,17 @@ export function fromRunner(
     });
   });
 
+  const generateThreadStatusSummary: ProviderTextGeneration["generateThreadStatusSummary"] =
+    Effect.fn(`${name}.generateThreadStatusSummary`)(function* (input) {
+      const generated = yield* run({
+        operation: "generateThreadStatusSummary",
+        cwd: input.cwd,
+        modelSelection: input.modelSelection,
+        ...buildThreadStatusSummaryPrompt(input),
+      });
+      return { summary: yield* generatedStatusSummary(generated.summary) };
+    });
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -240,5 +268,6 @@ export function fromRunner(
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateThreadStatusSummary,
   } satisfies ProviderTextGeneration;
 }

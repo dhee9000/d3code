@@ -22,6 +22,7 @@ export type SettingsPath =
   | "/settings/general"
   | "/settings/diagnostics"
   | "/settings/voice"
+  | "/settings/companion"
   | "/settings/appearance"
   | "/settings/chat"
   | "/settings/diffs"
@@ -124,6 +125,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
+  "/settings/companion": msg("Companion"),
   "/settings/archived": msg("Archive"),
 };
 
@@ -152,6 +154,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/diffs",
       "/settings/keybindings",
       "/settings/voice",
+      "/settings/companion",
       "/settings/snap-shot",
     ],
   },
@@ -665,6 +668,24 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment",
     fastWorktreeCheckoutOnly: true,
     searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
+  },
+  {
+    id: "companion-controller",
+    title: msg("Game controller"),
+    to: "/settings/companion",
+    searchTerms: [msg("gamepad bluetooth 8bitdo buttons remote away from keyboard companion")],
+  },
+  {
+    id: "companion-bindings",
+    title: msg("Controller buttons"),
+    to: "/settings/companion",
+    searchTerms: [msg("gamepad bindings map button hold press learn")],
+  },
+  {
+    id: "companion-speech",
+    title: msg("Spoken status"),
+    to: "/settings/companion",
+    searchTerms: [msg("speech voice read aloud announce text to speech tts rate")],
   },
   {
     id: "voice-transcription-destination",
@@ -1648,6 +1669,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/projects": "project",
   "/settings/general": null,
   "/settings/voice": null,
+  "/settings/companion": null,
   "/settings/appearance": null,
   "/settings/chat": null,
   "/settings/diffs": null,

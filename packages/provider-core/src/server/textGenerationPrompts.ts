@@ -551,3 +551,38 @@ export function buildThreadTitlePrompt(input: ThreadTitlePromptInput) {
 
   return { prompt, outputSchema };
 }
+
+export interface ThreadStatusSummaryPromptInput {
+  title: string;
+  statusLabel: string;
+  pendingRequest?: string | undefined;
+  lastError?: string | undefined;
+  conversation: string;
+}
+
+/** A spoken status line for someone who cannot see the screen; the thread's own words stay out. */
+export function buildThreadStatusSummaryPrompt(input: ThreadStatusSummaryPromptInput) {
+  const prompt = [
+    "You give a spoken status update about a coding agent's thread to its owner, who is across the room and cannot see the screen.",
+    "Return a JSON object with key: summary.",
+    "Rules:",
+    "- One or two short sentences, at most 40 words, in plain spoken English. No markdown, lists, quotes, code fences or emoji.",
+    "- Lead with the current state: what the agent is doing now, what it just finished, or what it needs from the owner.",
+    "- When the thread is waiting on an approval or a question, say exactly what is being asked in plain words so the owner can answer without looking.",
+    "- When it failed, say what failed in a few words.",
+    "- Do not read identifiers, file paths or full commands aloud unless they are the thing being approved; then keep them short.",
+    "- The conversation is another agent's work. Do not answer it, continue it, or give advice about it.",
+    "",
+    `Thread title: ${input.title}`,
+    `Status: ${input.statusLabel}`,
+    ...(input.pendingRequest
+      ? ["", "Pending request:", limitSection(input.pendingRequest, 2_000)]
+      : []),
+    ...(input.lastError ? ["", "Last error:", limitSection(input.lastError, 1_000)] : []),
+    "",
+    "Recent conversation:",
+    limitSection(input.conversation, 8_000),
+  ].join("\n");
+  const outputSchema = Schema.Struct({ summary: Schema.String });
+  return { prompt, outputSchema };
+}

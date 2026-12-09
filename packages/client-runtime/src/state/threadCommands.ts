@@ -270,6 +270,10 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    statusSummary: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:commands:thread:status-summary",
+      tag: WS_METHODS.serverThreadStatusSummary,
+    }),
 
     create: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:create",

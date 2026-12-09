@@ -292,6 +292,8 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
         "generateTranscriptionPostProcessing",
         nativeGeneration.generateTranscriptionPostProcessing(value),
       ),
+    generateThreadStatusSummary: (value) =>
+      protect("generateThreadStatusSummary", nativeGeneration.generateThreadStatusSummary(value)),
   };
   return {
     instanceId,

@@ -551,6 +551,12 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "thread.pin": msg("Thread: Pin"),
   "thread.regenerateTitle": msg("Thread: Regenerate Title"),
   "thread.undo": msg("Thread: Undo"),
+  "thread.readStatus": msg("Thread: Read Status Aloud"),
+  "thread.nextAttention": msg("Thread: Next Needing Attention"),
+  "thread.previousAttention": msg("Thread: Previous Needing Attention"),
+  "request.accept": msg("Request: Accept"),
+  "request.decline": msg("Request: Decline"),
+  "announce.toggle": msg("Announcements: Toggle Spoken Status"),
 };
 
 // Whole labels: search titles keep the encoded message, which cannot nest another one.

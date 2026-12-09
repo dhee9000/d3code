@@ -548,6 +548,18 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
+    ...(settings.gamepadEnabled !== DEFAULT_UNIFIED_SETTINGS.gamepadEnabled
+      ? [gt("Game controller")]
+      : []),
+    ...(JSON.stringify(settings.gamepadBindings) !==
+    JSON.stringify(DEFAULT_UNIFIED_SETTINGS.gamepadBindings)
+      ? [gt("Controller buttons")]
+      : []),
+    ...(settings.speechOutputRate !== DEFAULT_UNIFIED_SETTINGS.speechOutputRate ||
+    settings.speechOutputVoice !== DEFAULT_UNIFIED_SETTINGS.speechOutputVoice ||
+    settings.announceAttentionEnabled !== DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled
+      ? [gt("Spoken status")]
+      : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
       ? [gt`Project Grouping`]
       : []),
@@ -734,6 +746,11 @@ export function useSettingsRestore(onRestored?: () => void) {
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
+      gamepadEnabled: DEFAULT_UNIFIED_SETTINGS.gamepadEnabled,
+      gamepadBindings: DEFAULT_UNIFIED_SETTINGS.gamepadBindings,
+      speechOutputRate: DEFAULT_UNIFIED_SETTINGS.speechOutputRate,
+      speechOutputVoice: DEFAULT_UNIFIED_SETTINGS.speechOutputVoice,
+      announceAttentionEnabled: DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,

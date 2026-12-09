@@ -19,6 +19,7 @@ import {
   ForwardCompatibleNullable,
   CliArgsString,
   ForwardCompatibleOptional,
+  NonNegativeInt,
   OmittedWhenNull,
   ProjectId,
   ThreadId,
@@ -36,7 +37,7 @@ import {
   ThreadEnvMode,
   WorktreeSubmodules,
 } from "./environment.ts";
-import { KeybindingShortcut } from "./keybindings.ts";
+import { KeybindingCommand, KeybindingShortcut } from "./keybindings.ts";
 import {
   CustomModelSetting,
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -430,6 +431,40 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
+/** One Gamepad API button. `press` fires on release of a short press; `hold` fires once the button has been down for the hold threshold. A `press`-only binding passes the whole press through (down and up), so commands with their own hold logic, like dictation, keep it. */
+export const GamepadBinding = Schema.Struct({
+  button: NonNegativeInt,
+  press: Schema.optional(KeybindingCommand),
+  hold: Schema.optional(KeybindingCommand),
+});
+export type GamepadBinding = typeof GamepadBinding.Type;
+export const GamepadBindings = Schema.Array(GamepadBinding);
+export type GamepadBindings = typeof GamepadBindings.Type;
+
+// Standard Gamepad API mapping: 0-3 face buttons (south, east, west, north), 4-5 shoulders,
+// 8-9 select/start, 12-15 D-pad up/down/left/right.
+export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = [
+  { button: 0, press: "request.accept" },
+  { button: 1, press: "request.decline", hold: "thread.stop" },
+  { button: 2, press: "composer.dictation" },
+  { button: 3, press: "thread.readStatus" },
+  { button: 4, press: "thread.previousAttention" },
+  { button: 5, press: "thread.nextAttention" },
+  { button: 8, press: "announce.toggle" },
+  { button: 9, press: "commandPalette.toggle" },
+  { button: 12, press: "thread.previous" },
+  { button: 13, press: "thread.next" },
+  { button: 14, press: "navigation.back" },
+  { button: 15, press: "navigation.forward" },
+];
+
+export const SpeechOutputRate = Schema.Number.check(
+  Schema.isFinite(),
+  Schema.isGreaterThanOrEqualTo(0.5),
+  Schema.isLessThanOrEqualTo(2),
+);
+export type SpeechOutputRate = typeof SpeechOutputRate.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -650,6 +685,15 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  gamepadEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  gamepadBindings: GamepadBindings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_GAMEPAD_BINDINGS)),
+  ),
+  speechOutputRate: SpeechOutputRate.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
+  // A browser voice name, or empty for the system default.
+  speechOutputVoice: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  // Speak attention changes (needs approval, finished, failed) for threads as they happen.
+  announceAttentionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -2542,5 +2586,10 @@ export const ClientSettingsPatch = Schema.Struct({
   snapShotAnimations: Schema.optionalKey(Schema.Boolean),
   wordWrap: Schema.optionalKey(Schema.Boolean),
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
+  gamepadEnabled: Schema.optionalKey(Schema.Boolean),
+  gamepadBindings: Schema.optionalKey(GamepadBindings),
+  speechOutputRate: Schema.optionalKey(SpeechOutputRate),
+  speechOutputVoice: Schema.optionalKey(Schema.String),
+  announceAttentionEnabled: Schema.optionalKey(Schema.Boolean),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

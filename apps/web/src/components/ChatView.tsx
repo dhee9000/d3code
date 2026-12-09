@@ -310,6 +310,9 @@ import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import { threadEnvironment } from "../state/threads";
+import { speak } from "../speech/speechOutput";
+import { spokenApproval, spokenUserInput } from "../speech/spokenRequests";
 import {
   resolveProviderSkillsForCwd,
   resolveProvidersForCwd,
@@ -576,6 +579,7 @@ function createPromptHistoryReader(input: {
     };
   };
 }
+const ACCEPT_CONFIRM_WINDOW_MS = 8_000;
 
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
@@ -2206,6 +2210,33 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const onInterruptStable = useStableCallback(onInterrupt);
+  const threadStatusSummary = useOrchestrationCommand(
+    threadEnvironment.statusSummary,
+    "chat-view:thread-status-summary",
+  );
+  const readActiveThreadStatus = async () => {
+    if (!activeThread) return;
+    speak(gt("Checking."));
+    const result = await threadStatusSummary({
+      environmentId,
+      input: { threadId: activeThread.id },
+    });
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) return;
+      const message =
+        thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+        gt("Could not summarize the thread.");
+      speak(message);
+      toastManager.add({ type: "error", title: gt("Thread status"), description: message });
+      return;
+    }
+    speak(result.value.summary);
+    toastManager.add({ title: activeThread.title, description: result.value.summary });
+  };
+  const readActiveThreadStatusStable = useStableCallback(readActiveThreadStatus);
+  // Accept reads the request first and approves only on a second press soon after, so a
+  // controller button cannot approve a command its holder has not heard.
+  const armedApprovalRef = useRef<{ requestId: string; at: number } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window listener for the desktop snapshot event that focuses the composer
   useEffect(
     () => (embedded ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),
@@ -3281,6 +3312,51 @@ export default function ChatView(props: ChatViewProps) {
       "thread.stop": ({ event }) => {
         if (!canInterruptRunningThread) return false;
         if (!event.repeat) void onInterruptStable();
+      },
+      "thread.readStatus": ({ event }) => {
+        if (!activeThread || !isServerThread) return false;
+        if (!event.repeat) void readActiveThreadStatusStable();
+      },
+      "request.accept": ({ event }) => {
+        if (event.repeat) return;
+        if (activePendingApproval) {
+          if (activePendingApproval.responseCapability !== "live") return false;
+          const armed = armedApprovalRef.current;
+          if (
+            armed?.requestId === activePendingApproval.requestId &&
+            Date.now() - armed.at < ACCEPT_CONFIRM_WINDOW_MS
+          ) {
+            armedApprovalRef.current = null;
+            speak(gt("Approved."));
+            void onRespondToApprovalStable(activePendingApproval.requestId, "accept");
+            return;
+          }
+          armedApprovalRef.current = { requestId: activePendingApproval.requestId, at: Date.now() };
+          speak(
+            `${spokenApproval(activePendingApproval, m)} ${gt("Press accept again to approve.")}`,
+          );
+          return;
+        }
+        if (activePendingUserInput) {
+          speak(spokenUserInput(activePendingUserInput, m));
+          return;
+        }
+        return false;
+      },
+      "request.decline": ({ event }) => {
+        if (event.repeat) return;
+        if (activePendingApproval) {
+          if (activePendingApproval.responseCapability !== "live") return false;
+          armedApprovalRef.current = null;
+          speak(gt("Declined."));
+          void onRespondToApprovalStable(activePendingApproval.requestId, "decline");
+          return;
+        }
+        if (activePendingUserInput?.dismissible) {
+          void onDismissUserInputStable(activePendingUserInput.requestId);
+          return;
+        }
+        return false;
       },
     },
     fallback: (command) => {

@@ -231,6 +231,8 @@ import {
   planSidebarThreadDrop,
   reduceSidebarProjectScopeMenuState,
   resolveAdjacentThreadId,
+  resolveSidebarRowStatus,
+  type SidebarThreadStatus,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -1007,6 +1009,21 @@ function readRouteThreadKey(router: AnyRouter): string | null {
   const ref = resolveActiveThreadRouteRef(target, draft);
   return ref === null ? null : scopedThreadKey(ref);
 }
+
+const attentionDirectionFromCommand = (command: string | null | undefined) =>
+  command === "thread.nextAttention"
+    ? "next"
+    : command === "thread.previousAttention"
+      ? "previous"
+      : null;
+
+const ATTENTION_STATUSES: ReadonlySet<SidebarThreadStatus> = new Set([
+  "approval",
+  "input",
+  "request",
+  "failed",
+  "limited",
+]);
 
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const gt = useGT();
@@ -3457,7 +3474,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         platform: navigator.platform,
         matchCommand: (candidate) =>
           capture
-            ? threadTraversalDirectionFromCommand(candidate) !== null
+            ? threadTraversalDirectionFromCommand(candidate) !== null ||
+              attentionDirectionFromCommand(candidate) !== null
             : threadJumpIndexFromCommand(candidate) !== null,
         readContext: () => threadShortcutContext(routeThreadRef),
       });
@@ -3477,8 +3495,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // bubble phase, because focused widgets (the SSH host suggestions) claim them.
       const traversalDirection = capture ? threadTraversalDirectionFromCommand(command) : null;
       const jumpIndex = capture ? null : threadJumpIndexFromCommand(command ?? "");
-      if (traversalDirection === null && jumpIndex === null) return;
+      const attentionDirection = capture ? attentionDirectionFromCommand(command) : null;
+      if (traversalDirection === null && attentionDirection === null && jumpIndex === null) return;
       if (blockConfirmationShortcut(event)) return;
+      if (attentionDirection !== null) {
+        // Rows whose agent waits on the user, in sidebar order. A current row that no longer
+        // needs attention is not in the list, so the jump starts from the list's end.
+        const attentionKeys = orderedRowKeys.filter((rowKey) => {
+          const thread = threadByKey.get(rowKey);
+          return thread !== undefined && ATTENTION_STATUSES.has(resolveSidebarRowStatus(thread));
+        });
+        navigateToRowKey(
+          resolveAdjacentThreadId({
+            threadIds: attentionKeys,
+            currentThreadId:
+              routeRowKey !== null && attentionKeys.includes(routeRowKey) ? routeRowKey : null,
+            direction: attentionDirection,
+          }),
+        );
+        return;
+      }
       if (traversalDirection !== null) {
         navigateToRowKey(
           resolveAdjacentThreadId({
