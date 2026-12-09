@@ -3229,7 +3229,7 @@ export const layerWsRpc = (
         [WS_METHODS.botsList]: (_input) => Effect.map(botStore.list, (bots) => ({ bots })),
         [WS_METHODS.botsSave]: (input) => botStore.save(input),
         [WS_METHODS.botsDelete]: (input) => botStore.remove(input.id),
-        [WS_METHODS.botsOpenChat]: (input) => botService.openChat(input.id),
+        [WS_METHODS.botsOpenChat]: (input) => botService.openChat(input),
         [WS_METHODS.serverGetConfig]: (_input) =>
           loadServerConfig({
             usageLimitsCommand: false,

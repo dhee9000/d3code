@@ -206,6 +206,7 @@ import {
   BotError,
   BotIdInput,
   BotListResult,
+  BotOpenChatInput,
   BotOpenChatResult,
   BotSaveInput,
 } from "./bots.ts";
@@ -838,7 +839,7 @@ const WsBotsDeleteRpc = Rpc.make(WS_METHODS.botsDelete, {
 });
 
 const WsBotsOpenChatRpc = Rpc.make(WS_METHODS.botsOpenChat, {
-  payload: BotIdInput,
+  payload: BotOpenChatInput,
   success: BotOpenChatResult,
   error: Schema.Union([BotError, EnvironmentAuthorizationError]),
 });

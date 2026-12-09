@@ -1,6 +1,6 @@
 import {
   BotError,
-  type BotId,
+  type BotOpenChatInput,
   type BotOpenChatResult,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -23,7 +23,7 @@ export class BotService extends Context.Service<
   BotService,
   {
     /** Returns the bot's main chat, starting it when the bot has none or it no longer exists. */
-    readonly openChat: (id: BotId) => Effect.Effect<BotOpenChatResult, BotError>;
+    readonly openChat: (input: BotOpenChatInput) => Effect.Effect<BotOpenChatResult, BotError>;
   }
 >()("t3/bots/BotService") {}
 
@@ -43,7 +43,8 @@ export const layer = Layer.effect(
     const random = yield* SecureRandom.SecureRandom;
 
     return BotService.of({
-      openChat: Effect.fn("BotService.openChat")(function* (id) {
+      openChat: Effect.fn("BotService.openChat")(function* (input) {
+        const id = input.id;
         const bot = yield* bots.get(id);
         if (bot.mainThreadId !== null) {
           const shell = yield* threads
@@ -69,7 +70,9 @@ export const layer = Layer.effect(
         );
         const projectSettings = resolveProjectSettings(settings, bot.projectId, project).settings;
         const modelSelection =
-          projectSettings.defaultModelSelection ?? settings.defaultModelSelection;
+          projectSettings.defaultModelSelection ??
+          settings.defaultModelSelection ??
+          input.fallbackModelSelection;
         if (modelSelection === null || modelSelection === undefined) {
           return yield* new BotError({
             reason: "invalid",

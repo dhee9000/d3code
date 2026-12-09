@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { BotId, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ModelSelection } from "./modelSelection.ts";
 
 export const BOT_NAME_MAX_LENGTH = 60;
 /** Identity and memory ride along on every turn, so each is kept to a few screens of text. */
@@ -45,6 +46,13 @@ export type BotSaveInput = typeof BotSaveInput.Type;
 
 export const BotIdInput = Schema.Struct({ id: BotId });
 export type BotIdInput = typeof BotIdInput.Type;
+
+export const BotOpenChatInput = Schema.Struct({
+  id: BotId,
+  /** The model a new thread would get on this client, for when no default model is configured. */
+  fallbackModelSelection: Schema.optionalKey(ModelSelection),
+});
+export type BotOpenChatInput = typeof BotOpenChatInput.Type;
 
 export const BotOpenChatResult = Schema.Struct({
   threadId: ThreadId,

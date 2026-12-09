@@ -19,7 +19,9 @@ import { useState } from "react";
 
 import { isElectron } from "../../env";
 import { useProjects } from "../../state/entities";
-import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -63,6 +65,13 @@ function BotEditor(props: {
   const [identity, setIdentity] = useState(bot?.identity ?? "");
   const [memory, setMemory] = useState(bot?.memory ?? "");
   const [busy, setBusy] = useState(false);
+  const providers = useEnvironmentProviders().get(props.environmentId) ?? [];
+  const settings = useEnvironmentSettings(props.environmentId);
+  const fallbackModelSelection = resolveProjectDefaultProviderModelSelection(
+    providers,
+    settings,
+    projectId,
+  );
 
   const dirty =
     bot === null ||
@@ -112,7 +121,10 @@ function BotEditor(props: {
     setBusy(true);
     const result = await openBotChat({
       environmentId: props.environmentId,
-      input: { id: saved.id },
+      input: {
+        id: saved.id,
+        ...(fallbackModelSelection === null ? {} : { fallbackModelSelection }),
+      },
     });
     setBusy(false);
     if (result._tag === "Failure") {
