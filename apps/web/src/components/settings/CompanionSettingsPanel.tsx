@@ -5,15 +5,23 @@ import {
   STATIC_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 import { Gamepad2Icon, PlusIcon, Trash2Icon, Volume2Icon } from "lucide-react";
-import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { msg, T, useGT, useMessages } from "gt-react";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
 import {
-  type GamepadButtonEvent,
   getConnectedGamepadIds,
-  subscribeGamepadButtons,
   subscribeGamepadConnections,
+  subscribeGamepadInputs,
 } from "../../gamepad/gamepadInput";
+import {
+  GAMEPAD_PROFILES,
+  type GamepadInput,
+  type GamepadProfile,
+  gamepadBindingsFor,
+  gamepadInputKey,
+  gamepadProfileFor,
+  sameGamepadInput,
+} from "../../gamepad/gamepadProfiles";
 import {
   getClientSettings,
   updateClientSettings,
@@ -24,11 +32,13 @@ import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const NONE = "none";
+const OTHER_CONTROLLERS = "other";
 const SPEECH_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 function useSpeechVoices(): ReadonlyArray<SpeechSynthesisVoice> {
@@ -42,6 +52,17 @@ function useSpeechVoices(): ReadonlyArray<SpeechSynthesisVoice> {
     return () => window.speechSynthesis.removeEventListener("voiceschanged", refresh);
   }, []);
   return voices;
+}
+
+function inputLabel(
+  input: GamepadInput,
+  profile: GamepadProfile | null,
+  messages: MessageResolver,
+): string {
+  const label = profile?.labels[gamepadInputKey(input)];
+  if (label !== undefined) return messages(label);
+  if (input.axis === undefined) return String(input.button);
+  return `${messages(msg`Axis ${{ axis: String(input.button) }}`)} ${input.axis === "negative" ? "−" : "+"}`;
 }
 
 function CommandSelect({
@@ -84,10 +105,12 @@ function CommandSelect({
 
 export function CompanionSettingsPanel() {
   const gt = useGT();
+  const messages = useMessages();
   const setting = useSearchableSetting();
   const settings = useClientSettings((current) => ({
     gamepadEnabled: current.gamepadEnabled,
     gamepadBindings: current.gamepadBindings,
+    gamepadProfileBindings: current.gamepadProfileBindings,
     speechOutputRate: current.speechOutputRate,
     speechOutputVoice: current.speechOutputVoice,
     announceAttentionEnabled: current.announceAttentionEnabled,
@@ -98,12 +121,38 @@ export function CompanionSettingsPanel() {
     getConnectedGamepadIds,
   );
   const voices = useSpeechVoices();
-  const [lastButton, setLastButton] = useState<GamepadButtonEvent | null>(null);
+  const [lastInput, setLastInput] = useState<GamepadInput | null>(null);
   const [learningRow, setLearningRow] = useState<number | null>(null);
-  const bindings = settings.gamepadBindings;
+  const [chosenProfileId, setChosenProfileId] = useState<string | null>(null);
+  const connectedProfile = connected.map(gamepadProfileFor).find((profile) => profile !== null);
+  const profile =
+    chosenProfileId === null
+      ? (connectedProfile ?? null)
+      : (GAMEPAD_PROFILES.find((candidate) => candidate.id === chosenProfileId) ?? null);
+  const profileId = profile?.id ?? OTHER_CONTROLLERS;
+  const bindings = gamepadBindingsFor(settings, profile);
 
-  const saveBindings = (next: ReadonlyArray<GamepadBinding>) =>
-    void updateClientSettings({ gamepadBindings: next });
+  const saveBindings = (next: ReadonlyArray<GamepadBinding>) => {
+    const current = getClientSettings();
+    void updateClientSettings(
+      profile === null
+        ? { gamepadBindings: next }
+        : { gamepadProfileBindings: { ...current.gamepadProfileBindings, [profile.id]: next } },
+    );
+  };
+  const resetBindings = () => {
+    if (profile === null) {
+      void updateClientSettings({ gamepadBindings: DEFAULT_GAMEPAD_BINDINGS });
+      return;
+    }
+    void updateClientSettings({
+      gamepadProfileBindings: Object.fromEntries(
+        Object.entries(getClientSettings().gamepadProfileBindings).filter(
+          ([id]) => id !== profile.id,
+        ),
+      ),
+    });
+  };
   const updateBinding = (index: number, patch: Partial<GamepadBinding>) =>
     saveBindings(
       bindings.map((binding, candidate) =>
@@ -111,26 +160,29 @@ export function CompanionSettingsPanel() {
       ),
     );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the gamepad poller so the page can show presses and learn a button
-  useEffect(() => {
-    return subscribeGamepadButtons((event) => {
-      setLastButton(event);
-      if (learningRow === null) return;
-      setLearningRow(null);
-      // Buttons stay unique: a row that already had the learned button takes the old one.
-      const current = getClientSettings().gamepadBindings;
-      const previous = current[learningRow]?.button;
-      void updateClientSettings({
-        gamepadBindings: current.map((binding, index) =>
-          index === learningRow
-            ? { ...binding, button: event.button }
-            : binding.button === event.button && previous !== undefined
-              ? { ...binding, button: previous }
-              : binding,
-        ),
-      });
-    });
-  }, [learningRow]);
+  const onGamepadInput = useEffectEvent((input: GamepadInput) => {
+    setLastInput(input);
+    if (learningRow === null) return;
+    setLearningRow(null);
+    // Inputs stay unique: a row that already had the learned input takes the old one.
+    const previous = bindings[learningRow];
+    if (previous === undefined) return;
+    const { button, axis } = input;
+    saveBindings(
+      bindings.map((binding, index) => {
+        const { axis: _axis, ...commands } = binding;
+        if (index === learningRow) {
+          return axis === undefined ? { ...commands, button } : { ...commands, button, axis };
+        }
+        if (!sameGamepadInput(binding, input)) return binding;
+        return previous.axis === undefined
+          ? { ...commands, button: previous.button }
+          : { ...commands, button: previous.button, axis: previous.axis };
+      }),
+    );
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the gamepad poller so the page can show presses and learn an input
+  useEffect(() => subscribeGamepadInputs((event) => onGamepadInput(event.input)), []);
 
   const speechAvailable = speechOutputAvailable();
 
@@ -143,7 +195,7 @@ export function CompanionSettingsPanel() {
           status={
             connected.length === 0
               ? gt`No controller detected. Pair one and press any button.`
-              : connected.join(", ")
+              : connected.map((id) => gamepadProfileFor(id)?.name ?? id).join(", ")
           }
           control={
             <Switch
@@ -155,27 +207,57 @@ export function CompanionSettingsPanel() {
         />
         <SettingsRow
           {...setting("companion-bindings")}
-          description={gt`A short press runs the press command on release. Holding runs the hold command instead. A button with only a press command passes the whole press through, which is what dictation's hold mode needs.`}
+          description={gt`A short press runs the press command on release. Holding runs the hold command instead. A button with only a press command passes the whole press through, which is what dictation's hold mode needs. Learn takes a button or a direction, since some controllers report their D-pad as a stick.`}
           status={
-            lastButton === null ? undefined : gt`Last pressed: button ${String(lastButton.button)}`
+            lastInput === null
+              ? undefined
+              : gt`Last pressed: ${inputLabel(lastInput, profile, messages)}`
+          }
+          control={
+            <Select
+              value={profileId}
+              onValueChange={(value) => {
+                if (!value) return;
+                setLearningRow(null);
+                setChosenProfileId(value);
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Controller`} className="w-48">
+                <SelectValue>{profile?.name ?? gt`Other controllers`}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {GAMEPAD_PROFILES.map((candidate) => (
+                  <SelectItem key={candidate.id} value={candidate.id}>
+                    {candidate.name}
+                  </SelectItem>
+                ))}
+                <SelectItem value={OTHER_CONTROLLERS}>{gt`Other controllers`}</SelectItem>
+              </SelectPopup>
+            </Select>
           }
         >
           <div className="flex flex-col gap-2 px-3 pb-3 sm:px-4">
             {bindings.map((binding, index) => (
               <div
-                key={binding.button}
+                key={gamepadInputKey(binding)}
                 className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 px-2 py-1.5"
               >
-                <Kbd variant={lastButton?.button === binding.button ? "outline" : "default"}>
+                <Kbd
+                  variant={
+                    lastInput !== null && sameGamepadInput(lastInput, binding)
+                      ? "outline"
+                      : "default"
+                  }
+                >
                   <Gamepad2Icon aria-hidden />
-                  {binding.button}
+                  {inputLabel(binding, profile, messages)}
                 </Kbd>
                 <Button
                   size="xs"
                   variant={learningRow === index ? "default" : "outline"}
                   onClick={() => setLearningRow(learningRow === index ? null : index)}
                 >
-                  {learningRow === index ? gt`Press a button…` : gt`Learn`}
+                  {learningRow === index ? gt`Press a button or direction…` : gt`Learn`}
                 </Button>
                 <span className="text-xs text-muted-foreground">{gt`Press`}</span>
                 <CommandSelect
@@ -206,7 +288,11 @@ export function CompanionSettingsPanel() {
                 size="xs"
                 variant="outline"
                 onClick={() => {
-                  const used = new Set(bindings.map((binding) => binding.button));
+                  const used = new Set(
+                    bindings
+                      .filter((binding) => binding.axis === undefined)
+                      .map((binding) => binding.button),
+                  );
                   let button = 0;
                   while (used.has(button)) button += 1;
                   saveBindings([...bindings, { button }]);
@@ -215,11 +301,7 @@ export function CompanionSettingsPanel() {
                 <PlusIcon className="size-3.5" />
                 <T>Add button</T>
               </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => saveBindings(DEFAULT_GAMEPAD_BINDINGS)}
-              >
+              <Button size="xs" variant="ghost" onClick={resetBindings}>
                 <T>Reset to defaults</T>
               </Button>
             </div>

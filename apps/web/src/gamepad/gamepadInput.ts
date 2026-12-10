@@ -1,4 +1,9 @@
-import type { GamepadBinding, KeybindingCommand, KeybindingShortcut } from "@t3tools/contracts";
+import type {
+  GamepadBinding,
+  GamepadBindings,
+  KeybindingCommand,
+  KeybindingShortcut,
+} from "@t3tools/contracts";
 import { EVENT_CODE_SHORTCUT_KEYS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { msg } from "gt-react";
 
@@ -9,10 +14,16 @@ import { effectiveShortcutsForCommand } from "../keybindings";
 import { commandLabel } from "../components/settings/KeybindingsSettings.logic";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import {
+  type GamepadInput,
+  gamepadBindingsFor,
+  gamepadProfileFor,
+  sameGamepadInput,
+} from "./gamepadProfiles";
 
 /**
- * A Bluetooth gamepad as a second keyboard. Each button is bound to a keybinding command and
- * presses are replayed as that command's chord, so the chat, sidebar, and dictation handlers
+ * A Bluetooth gamepad as a second keyboard. Each input (a button, or an axis pushed one way) is
+ * bound to a keybinding command and presses are replayed as that command's chord, so the chat, sidebar, and dictation handlers
  * run unchanged. Chromium only reports gamepads to the focused page, so nothing here fights for
  * input while another window is in front.
  */
@@ -20,13 +31,15 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 const POLL_MS = 16;
 const HOLD_MS = 450;
 const PRESSED_THRESHOLD = 0.5;
+const AXIS_MAX = 1.05;
+const AXIS_SLOT_BASE = 1000;
 
-export interface GamepadButtonEvent {
+export interface GamepadInputEvent {
   readonly gamepadId: string;
-  readonly button: number;
+  readonly input: GamepadInput;
 }
 
-type ButtonState = {
+type InputState = {
   readonly binding: GamepadBinding | undefined;
   /** A `press`-only binding passes the whole press through: keydown now, keyup on release. */
   readonly passthrough: boolean;
@@ -34,9 +47,10 @@ type ButtonState = {
   holdFired: boolean;
 };
 
-const buttonListeners = new Set<(event: GamepadButtonEvent) => void>();
+const inputListeners = new Set<(event: GamepadInputEvent) => void>();
 const connectionListeners = new Set<() => void>();
-const held = new Map<number, Map<number, ButtonState>>();
+/** Per controller, the inputs that are down, keyed by `inputSlot`. */
+const held = new Map<number, Map<number, InputState>>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let connectedIds: ReadonlyArray<string> = [];
 
@@ -117,10 +131,6 @@ function tapCommand(command: KeybindingCommand): void {
   dispatchKey("keyup", command);
 }
 
-function bindingFor(button: number): GamepadBinding | undefined {
-  return getClientSettings().gamepadBindings.find((binding) => binding.button === button);
-}
-
 function listConnected(): ReadonlyArray<Gamepad> {
   if (typeof navigator.getGamepads !== "function") return [];
   return navigator.getGamepads().filter((gamepad): gamepad is Gamepad => gamepad !== null);
@@ -134,44 +144,78 @@ function publishConnected(gamepads: ReadonlyArray<Gamepad>): void {
   for (const listener of connectionListeners) listener();
 }
 
+function step(
+  gamepad: Gamepad,
+  states: Map<number, InputState>,
+  slot: number,
+  down: boolean,
+  input: GamepadInput,
+  bindings: GamepadBindings | null,
+  now: number,
+): void {
+  const state = states.get(slot);
+  if (down && state === undefined) {
+    for (const listener of inputListeners) listener({ gamepadId: gamepad.id, input });
+    const binding = bindings?.find((candidate) => sameGamepadInput(candidate, input));
+    const passthrough = binding?.press !== undefined && binding.hold === undefined;
+    states.set(slot, { binding, passthrough, downAt: now, holdFired: false });
+    if (passthrough && binding?.press) dispatchKey("keydown", binding.press);
+    return;
+  }
+  if (down && state !== undefined) {
+    if (!state.holdFired && state.binding?.hold !== undefined && now - state.downAt >= HOLD_MS) {
+      state.holdFired = true;
+      tapCommand(state.binding.hold);
+    }
+    return;
+  }
+  if (!down && state !== undefined) {
+    states.delete(slot);
+    if (state.passthrough) {
+      if (state.binding?.press) dispatchKey("keyup", state.binding.press);
+    } else if (!state.holdFired && state.binding?.press !== undefined) {
+      tapCommand(state.binding.press);
+    }
+  }
+}
+
 function poll(): void {
   const gamepads = listConnected();
   publishConnected(gamepads);
   const now = performance.now();
-  const bindingsActive = getClientSettings().gamepadEnabled;
+  const settings = getClientSettings();
   for (const gamepad of gamepads) {
-    const states = held.get(gamepad.index) ?? new Map<number, ButtonState>();
+    const states = held.get(gamepad.index) ?? new Map<number, InputState>();
     held.set(gamepad.index, states);
+    const bindings = settings.gamepadEnabled
+      ? gamepadBindingsFor(settings, gamepadProfileFor(gamepad.id))
+      : null;
     gamepad.buttons.forEach((button, index) => {
       const down = button.pressed || button.value > PRESSED_THRESHOLD;
-      const state = states.get(index);
-      if (down && state === undefined) {
-        for (const listener of buttonListeners) listener({ gamepadId: gamepad.id, button: index });
-        const binding = bindingsActive ? bindingFor(index) : undefined;
-        const passthrough = binding?.press !== undefined && binding.hold === undefined;
-        states.set(index, { binding, passthrough, downAt: now, holdFired: false });
-        if (passthrough && binding?.press) dispatchKey("keydown", binding.press);
-        return;
-      }
-      if (down && state !== undefined) {
-        if (
-          !state.holdFired &&
-          state.binding?.hold !== undefined &&
-          now - state.downAt >= HOLD_MS
-        ) {
-          state.holdFired = true;
-          tapCommand(state.binding.hold);
-        }
-        return;
-      }
-      if (!down && state !== undefined) {
-        states.delete(index);
-        if (state.passthrough) {
-          if (state.binding?.press) dispatchKey("keyup", state.binding.press);
-        } else if (!state.holdFired && state.binding?.press !== undefined) {
-          tapCommand(state.binding.press);
-        }
-      }
+      step(gamepad, states, index, down, { button: index }, bindings, now);
+    });
+    gamepad.axes.forEach((value, index) => {
+      // A hat switch reported as one axis rests outside the -1..1 range; that is not a push.
+      const pushed = Math.abs(value) <= AXIS_MAX ? value : 0;
+      const slot = AXIS_SLOT_BASE + index * 2;
+      step(
+        gamepad,
+        states,
+        slot,
+        pushed < -PRESSED_THRESHOLD,
+        { button: index, axis: "negative" },
+        bindings,
+        now,
+      );
+      step(
+        gamepad,
+        states,
+        slot + 1,
+        pushed > PRESSED_THRESHOLD,
+        { button: index, axis: "positive" },
+        bindings,
+        now,
+      );
     });
   }
 }
@@ -187,7 +231,7 @@ function releaseAll(): void {
 
 function shouldPoll(): boolean {
   return (
-    listConnected().length > 0 && (getClientSettings().gamepadEnabled || buttonListeners.size > 0)
+    listConnected().length > 0 && (getClientSettings().gamepadEnabled || inputListeners.size > 0)
   );
 }
 
@@ -227,12 +271,12 @@ export function startGamepadInput(): () => void {
   };
 }
 
-/** Every button-down, bound or not; the settings page uses it to learn a button. */
-export function subscribeGamepadButtons(listener: (event: GamepadButtonEvent) => void): () => void {
-  buttonListeners.add(listener);
+/** Every input going down, bound or not; the settings page uses it to learn an input. */
+export function subscribeGamepadInputs(listener: (event: GamepadInputEvent) => void): () => void {
+  inputListeners.add(listener);
   syncPolling();
   return () => {
-    buttonListeners.delete(listener);
+    inputListeners.delete(listener);
     syncPolling();
   };
 }

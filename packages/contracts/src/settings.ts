@@ -431,9 +431,15 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
-/** One Gamepad API button. `press` fires on release of a short press; `hold` fires once the button has been down for the hold threshold. A `press`-only binding passes the whole press through (down and up), so commands with their own hold logic, like dictation, keep it. */
+/**
+ * One controller input and what it runs. `press` fires on release of a short press; `hold` fires
+ * once the input has been down for the hold threshold. A `press`-only binding passes the whole
+ * press through (down and up), so commands with their own hold logic, like dictation, keep it.
+ */
 export const GamepadBinding = Schema.Struct({
   button: NonNegativeInt,
+  /** Set when the input is an axis pushed one way; `button` is then the axis index. Some pads report their D-pad this way. */
+  axis: Schema.optional(Schema.Literals(["negative", "positive"])),
   press: Schema.optional(KeybindingCommand),
   hold: Schema.optional(KeybindingCommand),
 });
@@ -451,7 +457,7 @@ export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = [
   { button: 4, press: "thread.previousAttention" },
   { button: 5, press: "thread.nextAttention" },
   { button: 8, press: "announce.toggle" },
-  { button: 9, press: "commandPalette.toggle" },
+  { button: 9, press: "composer.send", hold: "commandPalette.toggle" },
   { button: 12, press: "thread.previous" },
   { button: 13, press: "thread.next" },
   { button: 14, press: "navigation.back" },
@@ -688,6 +694,10 @@ export const ClientSettingsSchema = Schema.Struct({
   gamepadEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   gamepadBindings: GamepadBindings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_GAMEPAD_BINDINGS)),
+  ),
+  // Bindings changed for a recognized controller, by profile id. `gamepadBindings` serves the rest.
+  gamepadProfileBindings: Schema.Record(Schema.String, GamepadBindings).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
   ),
   speechOutputRate: SpeechOutputRate.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
   // A browser voice name, or empty for the system default.
@@ -2588,6 +2598,7 @@ export const ClientSettingsPatch = Schema.Struct({
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
   gamepadEnabled: Schema.optionalKey(Schema.Boolean),
   gamepadBindings: Schema.optionalKey(GamepadBindings),
+  gamepadProfileBindings: Schema.optionalKey(Schema.Record(Schema.String, GamepadBindings)),
   speechOutputRate: Schema.optionalKey(SpeechOutputRate),
   speechOutputVoice: Schema.optionalKey(Schema.String),
   announceAttentionEnabled: Schema.optionalKey(Schema.Boolean),

@@ -3322,6 +3322,9 @@ export default function ChatView(props: ChatViewProps) {
         if (!canInterruptRunningThread) return false;
         if (!event.repeat) void onInterruptStable();
       },
+      "composer.send": ({ event }) => {
+        if (!event.repeat) composerRef.current?.submit();
+      },
       "thread.readStatus": ({ event }) => {
         if (!activeThread || !isServerThread) return false;
         if (!event.repeat) void readActiveThreadStatusStable();
