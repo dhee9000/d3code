@@ -126,6 +126,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "usage.period.quarter",
   "announce.toggle",
   "companion.toggle",
+  "companion.overview",
   ...MODEL_PICKER_KEYBINDING_COMMANDS,
   ...THREAD_KEYBINDING_COMMANDS,
   ...REQUEST_KEYBINDING_COMMANDS,

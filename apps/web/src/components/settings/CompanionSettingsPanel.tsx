@@ -6,19 +6,23 @@ import {
 } from "@t3tools/contracts";
 import { Gamepad2Icon, MonitorIcon, PlusIcon, Trash2Icon, Volume2Icon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 
 import { setCompanionMode } from "../../companion/companionMode";
 import {
+  type GamepadInputEvent,
   getConnectedGamepadIds,
   subscribeGamepadConnections,
   subscribeGamepadInputs,
 } from "../../gamepad/gamepadInput";
 import {
+  AUTO_GAMEPAD_PROFILE,
   GAMEPAD_PROFILES,
+  GENERIC_GAMEPAD_PROFILE,
   type GamepadInput,
+  gamepadBindingKey,
+  gamepadBindingLabel,
   gamepadBindingsFor,
-  gamepadInputKey,
   gamepadInputLabel,
   gamepadProfileFor,
   sameGamepadInput,
@@ -38,7 +42,6 @@ import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsL
 import { useSearchableSetting } from "./settingsSearch";
 
 const NONE = "none";
-const OTHER_CONTROLLERS = "other";
 const SPEECH_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 function useSpeechVoices(): ReadonlyArray<SpeechSynthesisVoice> {
@@ -100,6 +103,7 @@ export function CompanionSettingsPanel() {
     gamepadEnabled: current.gamepadEnabled,
     gamepadBindings: current.gamepadBindings,
     gamepadProfileBindings: current.gamepadProfileBindings,
+    gamepadProfile: current.gamepadProfile,
     speechOutputRate: current.speechOutputRate,
     speechOutputVoice: current.speechOutputVoice,
     announceAttentionEnabled: current.announceAttentionEnabled,
@@ -112,13 +116,8 @@ export function CompanionSettingsPanel() {
   const voices = useSpeechVoices();
   const [lastInput, setLastInput] = useState<GamepadInput | null>(null);
   const [learningRow, setLearningRow] = useState<number | null>(null);
-  const [chosenProfileId, setChosenProfileId] = useState<string | null>(null);
-  const connectedProfile = connected.map(gamepadProfileFor).find((profile) => profile !== null);
-  const profile =
-    chosenProfileId === null
-      ? (connectedProfile ?? null)
-      : (GAMEPAD_PROFILES.find((candidate) => candidate.id === chosenProfileId) ?? null);
-  const profileId = profile?.id ?? OTHER_CONTROLLERS;
+  const learnedInputs = useRef<Array<GamepadInput>>([]);
+  const profile = gamepadProfileFor(connected[0] ?? "", settings.gamepadProfile);
   const bindings = gamepadBindingsFor(settings, profile);
 
   const saveBindings = (next: ReadonlyArray<GamepadBinding>) => {
@@ -149,29 +148,42 @@ export function CompanionSettingsPanel() {
       ),
     );
 
-  const onGamepadInput = useEffectEvent((input: GamepadInput) => {
-    setLastInput(input);
-    if (learningRow === null) return;
+  const onGamepadInput = useEffectEvent(({ input, phase }: GamepadInputEvent) => {
+    if (phase === "down") {
+      setLastInput(input);
+      if (learningRow !== null) learnedInputs.current.push(input);
+      return;
+    }
+    // The first release ends the take: one input is a button, two held together are a chord.
+    const [first, second] = learnedInputs.current;
+    if (learningRow === null || first === undefined) return;
+    learnedInputs.current = [];
     setLearningRow(null);
-    // Inputs stay unique: a row that already had the learned input takes the old one.
     const previous = bindings[learningRow];
     if (previous === undefined) return;
-    const { button, axis } = input;
+    const learned: GamepadBinding =
+      second === undefined ? { ...first } : { ...second, chord: { ...first } };
+    const learnedKey = gamepadBindingKey(learned);
+    const place = (binding: GamepadBinding, at: GamepadBinding): GamepadBinding => ({
+      button: at.button,
+      ...(at.axis === undefined ? {} : { axis: at.axis }),
+      ...(at.chord === undefined ? {} : { chord: at.chord }),
+      ...(binding.press === undefined ? {} : { press: binding.press }),
+      ...(binding.hold === undefined || at.chord !== undefined ? {} : { hold: binding.hold }),
+    });
+    // Inputs stay unique: a row that already had the learned input takes the old one.
     saveBindings(
-      bindings.map((binding, index) => {
-        const { axis: _axis, ...commands } = binding;
-        if (index === learningRow) {
-          return axis === undefined ? { ...commands, button } : { ...commands, button, axis };
-        }
-        if (!sameGamepadInput(binding, input)) return binding;
-        return previous.axis === undefined
-          ? { ...commands, button: previous.button }
-          : { ...commands, button: previous.button, axis: previous.axis };
-      }),
+      bindings.map((binding, index) =>
+        index === learningRow
+          ? place(binding, learned)
+          : gamepadBindingKey(binding) === learnedKey
+            ? place(binding, previous)
+            : binding,
+      ),
     );
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the gamepad poller so the page can show presses and learn an input
-  useEffect(() => subscribeGamepadInputs((event) => onGamepadInput(event.input)), []);
+  useEffect(() => subscribeGamepadInputs((event) => onGamepadInput(event)), []);
 
   const speechAvailable = speechOutputAvailable();
 
@@ -196,7 +208,7 @@ export function CompanionSettingsPanel() {
           status={
             connected.length === 0
               ? gt`No controller detected. Pair one and press any button.`
-              : connected.map((id) => gamepadProfileFor(id)?.name ?? id).join(", ")
+              : connected.join(", ")
           }
           control={
             <Switch
@@ -208,7 +220,7 @@ export function CompanionSettingsPanel() {
         />
         <SettingsRow
           {...setting("companion-bindings")}
-          description={gt`A short press runs the press command on release. Holding runs the hold command instead. A button with only a press command passes the whole press through, which is what dictation's hold mode needs. Learn takes a button or a direction, since some controllers report their D-pad as a stick.`}
+          description={gt`Pick your controller to get its button names. Some controllers announce themselves as another model, so Automatic can guess wrong. A short press runs the press command on release; holding runs the hold command instead. Learn takes a button, a direction, or two held together as a chord.`}
           status={
             lastInput === null
               ? undefined
@@ -216,23 +228,29 @@ export function CompanionSettingsPanel() {
           }
           control={
             <Select
-              value={profileId}
+              value={settings.gamepadProfile}
               onValueChange={(value) => {
                 if (!value) return;
+                learnedInputs.current = [];
                 setLearningRow(null);
-                setChosenProfileId(value);
+                void updateClientSettings({ gamepadProfile: value });
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt`Controller`} className="w-48">
-                <SelectValue>{profile?.name ?? gt`Other controllers`}</SelectValue>
+              <SelectTrigger size="sm" aria-label={gt`Controller`} className="w-56">
+                <SelectValue>
+                  {settings.gamepadProfile === AUTO_GAMEPAD_PROFILE
+                    ? gt`Automatic: ${profile?.name ?? gt`Generic`}`
+                    : (profile?.name ?? gt`Generic`)}
+                </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem value={AUTO_GAMEPAD_PROFILE}>{gt`Automatic`}</SelectItem>
                 {GAMEPAD_PROFILES.map((candidate) => (
                   <SelectItem key={candidate.id} value={candidate.id}>
                     {candidate.name}
                   </SelectItem>
                 ))}
-                <SelectItem value={OTHER_CONTROLLERS}>{gt`Other controllers`}</SelectItem>
+                <SelectItem value={GENERIC_GAMEPAD_PROFILE}>{gt`Generic`}</SelectItem>
               </SelectPopup>
             </Select>
           }
@@ -240,25 +258,32 @@ export function CompanionSettingsPanel() {
           <div className="flex flex-col gap-2 px-3 pb-3 sm:px-4">
             {bindings.map((binding, index) => (
               <div
-                key={gamepadInputKey(binding)}
+                key={gamepadBindingKey(binding)}
                 className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 px-2 py-1.5"
               >
                 <Kbd
                   variant={
-                    lastInput !== null && sameGamepadInput(lastInput, binding)
+                    lastInput !== null &&
+                    binding.chord === undefined &&
+                    sameGamepadInput(lastInput, binding)
                       ? "outline"
                       : "default"
                   }
                 >
                   <Gamepad2Icon aria-hidden />
-                  {gamepadInputLabel(binding, profile, messages)}
+                  {gamepadBindingLabel(binding, profile, messages)}
                 </Kbd>
                 <Button
                   size="xs"
                   variant={learningRow === index ? "default" : "outline"}
-                  onClick={() => setLearningRow(learningRow === index ? null : index)}
+                  onClick={() => {
+                    learnedInputs.current = [];
+                    setLearningRow(learningRow === index ? null : index);
+                  }}
                 >
-                  {learningRow === index ? gt`Press a button or direction…` : gt`Learn`}
+                  {learningRow === index
+                    ? gt`Press one, or hold one and press another…`
+                    : gt`Learn`}
                 </Button>
                 <span className="text-xs text-muted-foreground">{gt`Press`}</span>
                 <CommandSelect
@@ -266,12 +291,16 @@ export function CompanionSettingsPanel() {
                   label={gt`Command on press`}
                   onChange={(press) => updateBinding(index, { press })}
                 />
-                <span className="text-xs text-muted-foreground">{gt`Hold`}</span>
-                <CommandSelect
-                  value={binding.hold}
-                  label={gt`Command on hold`}
-                  onChange={(hold) => updateBinding(index, { hold })}
-                />
+                {binding.chord === undefined ? (
+                  <>
+                    <span className="text-xs text-muted-foreground">{gt`Hold`}</span>
+                    <CommandSelect
+                      value={binding.hold}
+                      label={gt`Command on hold`}
+                      onChange={(hold) => updateBinding(index, { hold })}
+                    />
+                  </>
+                ) : null}
                 <Button
                   size="icon-micro"
                   variant="ghost-muted"
@@ -291,7 +320,9 @@ export function CompanionSettingsPanel() {
                 onClick={() => {
                   const used = new Set(
                     bindings
-                      .filter((binding) => binding.axis === undefined)
+                      .filter(
+                        (binding) => binding.axis === undefined && binding.chord === undefined,
+                      )
                       .map((binding) => binding.button),
                   );
                   let button = 0;

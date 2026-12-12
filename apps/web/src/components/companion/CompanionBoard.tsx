@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { KeybindingCommand } from "@t3tools/contracts";
+import type { GamepadBinding, KeybindingCommand } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
 import {
@@ -15,8 +15,9 @@ import {
   CircleCheckIcon,
   CircleDashedIcon,
   FolderIcon,
-  Gamepad2Icon,
   HandIcon,
+  LayoutGridIcon,
+  MaximizeIcon,
   type LucideIcon,
   MicIcon,
   PencilLineIcon,
@@ -27,13 +28,17 @@ import {
 import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
-import { setCompanionMode } from "../../companion/companionMode";
+import {
+  setCompanionMode,
+  setCompanionView,
+  useCompanionView,
+} from "../../companion/companionMode";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { getConnectedGamepadIds, subscribeGamepadConnections } from "../../gamepad/gamepadInput";
 import {
+  type GamepadProfile,
+  gamepadBindingKey,
   gamepadBindingsFor,
-  gamepadInputKey,
-  gamepadInputLabel,
   gamepadProfileFor,
 } from "../../gamepad/gamepadProfiles";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -48,13 +53,14 @@ import {
 import { useDelegatedUnderParent, useProjects, useVisibleThreadShells } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "~/lib/utils";
+import { GamepadGlyph } from "./GamepadGlyph";
 import { Button } from "../ui/button";
-import { Kbd } from "../ui/kbd";
 import { commandLabel } from "../settings/KeybindingsSettings.logic";
 
 type BoardTone = "attention" | "working" | "done" | "failed" | "quiet";
 
 const MAX_OTHER_THREADS = 6;
+const MAX_OVERVIEW_THREADS = 12;
 
 const TONE_RANK: Readonly<Record<BoardTone, number>> = {
   attention: 0,
@@ -115,6 +121,8 @@ const SHORT_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "request.decline": msg("Decline"),
   "composer.dictation": msg("Talk"),
   "composer.send": msg("Send"),
+  "composer.sendAndNextThread": msg("Send and next"),
+  "chat.new": msg("New thread"),
   "thread.readStatus": msg("Status"),
   "thread.previousAttention": msg("Previous waiting"),
   "thread.nextAttention": msg("Next waiting"),
@@ -125,6 +133,7 @@ const SHORT_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "navigation.forward": msg("Forward"),
   "announce.toggle": msg("Announcements"),
   "companion.toggle": msg("Exit"),
+  "companion.overview": msg("All threads"),
   "commandPalette.toggle": msg("Commands"),
 };
 
@@ -174,9 +183,12 @@ function boardState(thread: EnvironmentThreadShell, messages: MessageResolver): 
   return state("quiet", messages(msg("Idle")));
 }
 
-function ControllerLegend() {
-  const gt = useGT();
-  const messages = useMessages();
+interface Controller {
+  readonly profile: GamepadProfile | null;
+  readonly bindings: ReadonlyArray<GamepadBinding>;
+}
+
+function useController(): Controller | null {
   const connected = useSyncExternalStore(
     subscribeGamepadConnections,
     getConnectedGamepadIds,
@@ -186,22 +198,51 @@ function ControllerLegend() {
     gamepadEnabled: current.gamepadEnabled,
     gamepadBindings: current.gamepadBindings,
     gamepadProfileBindings: current.gamepadProfileBindings,
+    gamepadProfile: current.gamepadProfile,
   }));
   const gamepadId = connected[0];
   if (gamepadId === undefined || !settings.gamepadEnabled) return null;
-  const profile = gamepadProfileFor(gamepadId);
-  const bindings = gamepadBindingsFor(settings, profile);
+  const profile = gamepadProfileFor(gamepadId, settings.gamepadProfile);
+  return { profile, bindings: gamepadBindingsFor(settings, profile) };
+}
+
+/** The button to press for a command, with what it does: the next step, spelled out. */
+function ControllerHint({
+  controller,
+  command,
+  label,
+}: {
+  controller: Controller | null;
+  command: KeybindingCommand;
+  label: string;
+}) {
+  const binding = controller?.bindings.find((candidate) => candidate.press === command);
+  if (controller === null || binding === undefined) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-2 text-lg text-foreground">
+      <GamepadGlyph binding={binding} profile={controller.profile} />
+      {label}
+    </span>
+  );
+}
+
+function ControllerLegend({ controller }: { controller: Controller | null }) {
+  const gt = useGT();
+  const messages = useMessages();
+  if (controller === null) return null;
+  // A command bound twice, as on a D-pad and a stick, is listed once.
+  const bindings = controller.bindings.filter(
+    (binding, index, all) =>
+      all.findIndex(
+        (candidate) => candidate.press === binding.press && candidate.hold === binding.hold,
+      ) === index,
+  );
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-6 gap-y-3 border-t border-border pt-5 text-base">
       {bindings.map((binding) =>
         binding.press === undefined ? null : (
-          <li key={gamepadInputKey(binding)} className="flex items-start gap-2.5">
-            <span className="shrink-0 whitespace-nowrap">
-              <Kbd>
-                <Gamepad2Icon aria-hidden />
-                {gamepadInputLabel(binding, profile, messages)}
-              </Kbd>
-            </span>
+          <li key={gamepadBindingKey(binding)} className="flex items-center gap-3">
+            <GamepadGlyph binding={binding} profile={controller.profile} />
             <span className="min-w-0 leading-tight">
               <span className="block">{shortCommandLabel(binding.press, messages)}</span>
               {binding.hold === undefined ? null : (
@@ -222,6 +263,8 @@ export function CompanionBoard() {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  const view = useCompanionView();
+  const controller = useController();
   const { shownTarget } = useShownThreadRouteTarget();
   const shells = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
@@ -264,23 +307,27 @@ export function CompanionBoard() {
       ...boardState(thread, messages),
     }));
   const active = rows.find((row) => row.key === activeKey) ?? null;
-  const others = rows
-    .filter((row) => row.key !== activeKey && row.tone !== "quiet")
+  const open = rows
+    .filter((row) => row.thread.settledOverride !== "settled")
     .toSorted(
       (left, right) =>
         TONE_RANK[left.tone] - TONE_RANK[right.tone] ||
         right.thread.updatedAt.localeCompare(left.thread.updatedAt),
     );
+  const others = open.filter((row) => row.key !== activeKey && row.tone !== "quiet");
+  const projectTitleOf = (thread: EnvironmentThreadShell) =>
+    projects.find(
+      (project) =>
+        project.environmentId === thread.environmentId && project.id === thread.projectId,
+    )?.title ?? null;
+  const openThread = (thread: EnvironmentThreadShell) =>
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+    });
   const waiting = rows.filter((row) => row.tone === "attention").length;
   const working = rows.filter((row) => row.tone === "working").length;
-  const projectTitle =
-    active === null
-      ? null
-      : (projects.find(
-          (project) =>
-            project.environmentId === active.thread.environmentId &&
-            project.id === active.thread.projectId,
-        )?.title ?? null);
+  const projectTitle = active === null ? null : projectTitleOf(active.thread);
   const listening = voicePhase === "preparing" || voicePhase === "recording";
   const transcribing = voicePhase === "transcribing" || voicePhase === "post-processing";
 
@@ -323,118 +370,195 @@ export function CompanionBoard() {
             </span>
           ) : null}
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="[-webkit-app-region:no-drag]"
-          onClick={() => setCompanionMode(false)}
-        >
-          <XIcon />
-          <T>Exit companion view</T>
-        </Button>
+        <div className="flex items-center gap-1 [-webkit-app-region:no-drag]">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setCompanionView(view === "overview" ? "thread" : "overview")}
+          >
+            {view === "overview" ? <MaximizeIcon /> : <LayoutGridIcon />}
+            {view === "overview" ? gt`Open thread` : gt`All threads`}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setCompanionMode(false)}>
+            <XIcon />
+            <T>Exit companion view</T>
+          </Button>
+        </div>
       </header>
 
-      <section className="flex min-h-0 flex-col gap-5" aria-live="polite">
-        <div className="flex flex-col gap-2">
-          {projectTitle === null ? null : (
-            <p className="flex items-center gap-2 truncate text-xl text-muted-foreground">
-              <FolderIcon aria-hidden className="size-5 shrink-0" />
-              {projectTitle}
-            </p>
-          )}
-          <h1 className="line-clamp-2 text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-6xl">
-            {active?.thread.title ??
-              (shownTarget?.kind === "draft" ? gt`New thread` : gt`No thread open`)}
-          </h1>
-        </div>
-        {active === null ? null : (
-          <p
-            key={`${active.tone}:${active.label}`}
-            className={cn(
-              "flex items-center gap-5 text-3xl font-medium motion-safe:animate-step-in sm:text-5xl",
-              TONE_TEXT[active.tone],
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "flex size-14 shrink-0 items-center justify-center rounded-2xl sm:size-18",
-                TONE_PLATE[active.tone],
-              )}
-            >
-              <ActiveIcon
+      {view === "overview" ? (
+        <ul
+          key="overview"
+          className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 content-start gap-2 overflow-hidden motion-safe:animate-step-in lg:grid-cols-2"
+        >
+          {open.length === 0 ? (
+            <li className="text-2xl text-muted-foreground">{gt`No open threads.`}</li>
+          ) : null}
+          {open.slice(0, MAX_OVERVIEW_THREADS).map((row) => (
+            <li key={row.key}>
+              <button
+                type="button"
+                aria-current={row.key === activeKey ? "true" : undefined}
                 className={cn(
-                  "size-7 sm:size-9",
-                  active.tone === "working" && "motion-safe:animate-status-pulse",
+                  "flex w-full items-center gap-4 rounded-2xl px-4 py-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-safe:transition-colors",
+                  row.key === activeKey
+                    ? "bg-accent ring-2 ring-foreground/30 ring-inset"
+                    : "bg-muted/40",
                 )}
-              />
-            </span>
-            {active.label}
-          </p>
-        )}
-        {listening || transcribing ? (
-          <p className="flex items-center gap-3 text-2xl text-info motion-safe:animate-step-in sm:text-3xl">
-            <MicIcon aria-hidden className="size-7 shrink-0" />
-            {listening ? gt`Listening…` : gt`Writing it down…`}
-          </p>
-        ) : null}
-        {draftPrompt === "" ? null : (
-          <div className="flex max-w-5xl items-start gap-3 rounded-2xl bg-muted/60 px-5 py-4 motion-safe:animate-step-in">
-            <PencilLineIcon aria-hidden className="mt-1.5 size-6 shrink-0 text-muted-foreground" />
-            <div className="min-w-0">
-              <p className="line-clamp-4 text-2xl sm:text-3xl">{draftPrompt}</p>
-              <p className="mt-1 text-base text-muted-foreground">{gt`Not sent yet`}</p>
+                onClick={() => {
+                  openThread(row.thread);
+                  setCompanionView("thread");
+                }}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-12 shrink-0 items-center justify-center rounded-xl",
+                    TONE_PLATE[row.tone],
+                  )}
+                >
+                  <row.Icon
+                    className={cn(
+                      "size-6",
+                      row.tone === "working" && "motion-safe:animate-status-pulse",
+                    )}
+                  />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-2xl font-medium">{row.thread.title}</span>
+                  <span className="block truncate text-base text-muted-foreground">
+                    {projectTitleOf(row.thread)}
+                  </span>
+                </span>
+                <span className={cn("shrink-0 text-xl font-medium", TONE_TEXT[row.tone])}>
+                  {row.label}
+                </span>
+              </button>
+            </li>
+          ))}
+          {open.length > MAX_OVERVIEW_THREADS ? (
+            <li className="px-4 text-lg text-muted-foreground lg:col-span-2">
+              {gt`and ${String(open.length - MAX_OVERVIEW_THREADS)} more`}
+            </li>
+          ) : null}
+        </ul>
+      ) : (
+        <>
+          <section className="flex min-h-0 flex-col gap-5" aria-live="polite">
+            <div className="flex flex-col gap-2">
+              {projectTitle === null ? null : (
+                <p className="flex items-center gap-2 truncate text-xl text-muted-foreground">
+                  <FolderIcon aria-hidden className="size-5 shrink-0" />
+                  {projectTitle}
+                </p>
+              )}
+              <h1 className="line-clamp-2 text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-6xl">
+                {active?.thread.title ??
+                  (shownTarget?.kind === "draft" ? gt`New thread` : gt`No thread open`)}
+              </h1>
             </div>
-          </div>
-        )}
-        {captionText === "" ? null : (
-          <p
-            key={spoken.id}
-            className="flex max-w-5xl items-start gap-3 text-2xl text-muted-foreground motion-safe:animate-step-in sm:text-3xl"
-          >
-            <Volume2Icon aria-hidden className="mt-1 size-7 shrink-0" />
-            <span className="line-clamp-4">{captionText}</span>
-          </p>
-        )}
-      </section>
-
-      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
-        {others.slice(0, MAX_OTHER_THREADS).map((row) => (
-          <li key={row.key}>
-            <button
-              type="button"
-              className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-xl px-3 py-2 text-left text-2xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-safe:transition-colors"
-              onClick={() =>
-                void navigate({
-                  to: "/$environmentId/$threadId",
-                  params: buildThreadRouteParams(
-                    scopeThreadRef(row.thread.environmentId, row.thread.id),
-                  ),
-                })
-              }
-            >
-              <span
-                aria-hidden
+            {active === null ? null : (
+              <p
+                key={`${active.tone}:${active.label}`}
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                  TONE_PLATE[row.tone],
+                  "flex items-center gap-5 text-3xl font-medium motion-safe:animate-step-in sm:text-5xl",
+                  TONE_TEXT[active.tone],
                 )}
               >
-                <row.Icon className="size-5" />
-              </span>
-              <span className="min-w-0 flex-1 truncate">{row.thread.title}</span>
-              <span className={cn("shrink-0 text-xl", TONE_TEXT[row.tone])}>{row.label}</span>
-            </button>
-          </li>
-        ))}
-        {others.length > MAX_OTHER_THREADS ? (
-          <li className="text-lg text-muted-foreground">
-            {gt`and ${String(others.length - MAX_OTHER_THREADS)} more`}
-          </li>
-        ) : null}
-      </ul>
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-14 shrink-0 items-center justify-center rounded-2xl sm:size-18",
+                    TONE_PLATE[active.tone],
+                  )}
+                >
+                  <ActiveIcon
+                    className={cn(
+                      "size-7 sm:size-9",
+                      active.tone === "working" && "motion-safe:animate-status-pulse",
+                    )}
+                  />
+                </span>
+                {active.label}
+              </p>
+            )}
+            {listening || transcribing ? (
+              <p className="flex flex-wrap items-center gap-x-6 gap-y-2 text-2xl text-info motion-safe:animate-step-in sm:text-3xl">
+                <span className="flex items-center gap-3">
+                  <MicIcon aria-hidden className="size-7 shrink-0" />
+                  {listening ? gt`Listening…` : gt`Writing it down…`}
+                </span>
+                {listening ? (
+                  <ControllerHint
+                    controller={controller}
+                    command="composer.dictation"
+                    label={gt`Finish`}
+                  />
+                ) : null}
+              </p>
+            ) : null}
+            {draftPrompt === "" ? null : (
+              <div className="flex max-w-5xl items-start gap-3 rounded-2xl bg-muted/60 px-5 py-4 motion-safe:animate-step-in">
+                <PencilLineIcon
+                  aria-hidden
+                  className="mt-1.5 size-6 shrink-0 text-muted-foreground"
+                />
+                <div className="min-w-0">
+                  <p className="line-clamp-4 text-2xl sm:text-3xl">{draftPrompt}</p>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-base text-muted-foreground">
+                    {gt`Not sent yet`}
+                    <ControllerHint
+                      controller={controller}
+                      command="composer.send"
+                      label={gt`Send`}
+                    />
+                  </p>
+                </div>
+              </div>
+            )}
+            {captionText === "" ? null : (
+              <p
+                key={spoken.id}
+                className="flex max-w-5xl items-start gap-3 text-2xl text-muted-foreground motion-safe:animate-step-in sm:text-3xl"
+              >
+                <Volume2Icon aria-hidden className="mt-1 size-7 shrink-0" />
+                <span className="line-clamp-4">{captionText}</span>
+              </p>
+            )}
+          </section>
 
-      <ControllerLegend />
+          <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+            {others.slice(0, MAX_OTHER_THREADS).map((row) => (
+              <li key={row.key}>
+                <button
+                  type="button"
+                  className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-xl px-3 py-2 text-left text-2xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-safe:transition-colors"
+                  onClick={() => openThread(row.thread)}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      TONE_PLATE[row.tone],
+                    )}
+                  >
+                    <row.Icon className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{row.thread.title}</span>
+                  <span className={cn("shrink-0 text-xl", TONE_TEXT[row.tone])}>{row.label}</span>
+                </button>
+              </li>
+            ))}
+            {others.length > MAX_OTHER_THREADS ? (
+              <li className="text-lg text-muted-foreground">
+                {gt`and ${String(others.length - MAX_OTHER_THREADS)} more`}
+              </li>
+            ) : null}
+          </ul>
+        </>
+      )}
+
+      <ControllerLegend controller={controller} />
     </div>,
     document.body,
   );

@@ -553,7 +553,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(JSON.stringify(settings.gamepadBindings) !==
       JSON.stringify(DEFAULT_UNIFIED_SETTINGS.gamepadBindings) ||
-    Object.keys(settings.gamepadProfileBindings).length > 0
+    Object.keys(settings.gamepadProfileBindings).length > 0 ||
+    settings.gamepadProfile !== DEFAULT_UNIFIED_SETTINGS.gamepadProfile
       ? [gt`Controller buttons`]
       : []),
     ...(settings.speechOutputRate !== DEFAULT_UNIFIED_SETTINGS.speechOutputRate ||
@@ -750,6 +751,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       gamepadEnabled: DEFAULT_UNIFIED_SETTINGS.gamepadEnabled,
       gamepadBindings: DEFAULT_UNIFIED_SETTINGS.gamepadBindings,
       gamepadProfileBindings: DEFAULT_UNIFIED_SETTINGS.gamepadProfileBindings,
+      gamepadProfile: DEFAULT_UNIFIED_SETTINGS.gamepadProfile,
       speechOutputRate: DEFAULT_UNIFIED_SETTINGS.speechOutputRate,
       speechOutputVoice: DEFAULT_UNIFIED_SETTINGS.speechOutputVoice,
       announceAttentionEnabled: DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled,

@@ -440,6 +440,13 @@ export const GamepadBinding = Schema.Struct({
   button: NonNegativeInt,
   /** Set when the input is an axis pushed one way; `button` is then the axis index. Some pads report their D-pad this way. */
   axis: Schema.optional(Schema.Literals(["negative", "positive"])),
+  /** A second input that must be down too. Either may go down first; only `press` applies, and it fires at once. */
+  chord: Schema.optional(
+    Schema.Struct({
+      button: NonNegativeInt,
+      axis: Schema.optional(Schema.Literals(["negative", "positive"])),
+    }),
+  ),
   press: Schema.optional(KeybindingCommand),
   hold: Schema.optional(KeybindingCommand),
 });
@@ -462,6 +469,14 @@ export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = [
   { button: 13, press: "thread.next" },
   { button: 14, press: "navigation.back" },
   { button: 15, press: "navigation.forward" },
+  // Small pads report their D-pad as the left stick.
+  { button: 1, axis: "negative", press: "thread.previous" },
+  { button: 1, axis: "positive", press: "thread.next" },
+  { button: 0, axis: "negative", press: "navigation.back" },
+  { button: 0, axis: "positive", press: "navigation.forward" },
+  { button: 9, chord: { button: 4 }, press: "chat.new" },
+  { button: 9, chord: { button: 5 }, press: "composer.sendAndNextThread" },
+  { button: 5, chord: { button: 4 }, press: "companion.overview" },
 ];
 
 export const SpeechOutputRate = Schema.Number.check(
@@ -699,6 +714,8 @@ export const ClientSettingsSchema = Schema.Struct({
   gamepadProfileBindings: Schema.Record(Schema.String, GamepadBindings).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  // Which controller preset to use: a profile id, "generic", or "auto" to go by the controller's name.
+  gamepadProfile: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
   speechOutputRate: SpeechOutputRate.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
   // A browser voice name, or empty for the system default.
   speechOutputVoice: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
@@ -2599,6 +2616,7 @@ export const ClientSettingsPatch = Schema.Struct({
   gamepadEnabled: Schema.optionalKey(Schema.Boolean),
   gamepadBindings: Schema.optionalKey(GamepadBindings),
   gamepadProfileBindings: Schema.optionalKey(Schema.Record(Schema.String, GamepadBindings)),
+  gamepadProfile: Schema.optionalKey(Schema.String),
   speechOutputRate: Schema.optionalKey(SpeechOutputRate),
   speechOutputVoice: Schema.optionalKey(Schema.String),
   announceAttentionEnabled: Schema.optionalKey(Schema.Boolean),

@@ -37,9 +37,13 @@ const AXIS_SLOT_BASE = 1000;
 export interface GamepadInputEvent {
   readonly gamepadId: string;
   readonly input: GamepadInput;
+  readonly phase: "down" | "up";
 }
 
 type InputState = {
+  readonly input: GamepadInput;
+  /** Set once the input has fired as half of a chord; its own press and hold are then spent. */
+  chorded: boolean;
   readonly binding: GamepadBinding | undefined;
   /** A `press`-only binding passes the whole press through: keydown now, keyup on release. */
   readonly passthrough: boolean;
@@ -144,6 +148,13 @@ function publishConnected(gamepads: ReadonlyArray<Gamepad>): void {
   for (const listener of connectionListeners) listener();
 }
 
+function isDown(states: Map<number, InputState>, input: GamepadInput): InputState | undefined {
+  for (const state of states.values()) {
+    if (sameGamepadInput(state.input, input)) return state;
+  }
+  return undefined;
+}
+
 function step(
   gamepad: Gamepad,
   states: Map<number, InputState>,
@@ -155,15 +166,58 @@ function step(
 ): void {
   const state = states.get(slot);
   if (down && state === undefined) {
-    for (const listener of inputListeners) listener({ gamepadId: gamepad.id, input });
-    const binding = bindings?.find((candidate) => sameGamepadInput(candidate, input));
-    const passthrough = binding?.press !== undefined && binding.hold === undefined;
-    states.set(slot, { binding, passthrough, downAt: now, holdFired: false });
+    for (const listener of inputListeners) {
+      listener({ gamepadId: gamepad.id, input, phase: "down" });
+    }
+    for (const candidate of bindings ?? []) {
+      if (candidate.chord === undefined || candidate.press === undefined) continue;
+      const partner = sameGamepadInput(candidate, input)
+        ? isDown(states, candidate.chord)
+        : sameGamepadInput(candidate.chord, input)
+          ? isDown(states, candidate)
+          : undefined;
+      if (partner === undefined || partner.chorded) continue;
+      partner.chorded = true;
+      states.set(slot, {
+        input,
+        chorded: true,
+        binding: undefined,
+        passthrough: false,
+        downAt: now,
+        holdFired: false,
+      });
+      tapCommand(candidate.press);
+      return;
+    }
+    const binding = bindings?.find(
+      (candidate) => candidate.chord === undefined && sameGamepadInput(candidate, input),
+    );
+    // An input that is half of a chord waits for release, so the chord can claim it first.
+    const inChord =
+      bindings?.some(
+        (candidate) =>
+          candidate.chord !== undefined &&
+          (sameGamepadInput(candidate, input) || sameGamepadInput(candidate.chord, input)),
+      ) ?? false;
+    const passthrough = binding?.press !== undefined && binding.hold === undefined && !inChord;
+    states.set(slot, {
+      input,
+      chorded: false,
+      binding,
+      passthrough,
+      downAt: now,
+      holdFired: false,
+    });
     if (passthrough && binding?.press) dispatchKey("keydown", binding.press);
     return;
   }
   if (down && state !== undefined) {
-    if (!state.holdFired && state.binding?.hold !== undefined && now - state.downAt >= HOLD_MS) {
+    if (
+      !state.chorded &&
+      !state.holdFired &&
+      state.binding?.hold !== undefined &&
+      now - state.downAt >= HOLD_MS
+    ) {
       state.holdFired = true;
       tapCommand(state.binding.hold);
     }
@@ -171,6 +225,10 @@ function step(
   }
   if (!down && state !== undefined) {
     states.delete(slot);
+    for (const listener of inputListeners) {
+      listener({ gamepadId: gamepad.id, input, phase: "up" });
+    }
+    if (state.chorded) return;
     if (state.passthrough) {
       if (state.binding?.press) dispatchKey("keyup", state.binding.press);
     } else if (!state.holdFired && state.binding?.press !== undefined) {
@@ -188,7 +246,7 @@ function poll(): void {
     const states = held.get(gamepad.index) ?? new Map<number, InputState>();
     held.set(gamepad.index, states);
     const bindings = settings.gamepadEnabled
-      ? gamepadBindingsFor(settings, gamepadProfileFor(gamepad.id))
+      ? gamepadBindingsFor(settings, gamepadProfileFor(gamepad.id, settings.gamepadProfile))
       : null;
     gamepad.buttons.forEach((button, index) => {
       const down = button.pressed || button.value > PRESSED_THRESHOLD;
@@ -271,7 +329,7 @@ export function startGamepadInput(): () => void {
   };
 }
 
-/** Every input going down, bound or not; the settings page uses it to learn an input. */
+/** Every input going down and coming back up, bound or not; the settings page uses it to learn an input. */
 export function subscribeGamepadInputs(listener: (event: GamepadInputEvent) => void): () => void {
   inputListeners.add(listener);
   syncPolling();

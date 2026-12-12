@@ -559,6 +559,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "request.decline": msg("Request: Decline"),
   "announce.toggle": msg("Announcements: Toggle Spoken Status"),
   "companion.toggle": msg("Companion View: Toggle"),
+  "companion.overview": msg("Companion View: Switch Between All Threads and One"),
 };
 
 // Whole labels: search titles keep the encoded message, which cannot nest another one.
