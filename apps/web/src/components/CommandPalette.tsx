@@ -5,6 +5,7 @@ import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
+import { toggleCompanionMode } from "../companion/companionMode";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -1983,6 +1984,18 @@ function OpenCommandPaletteDialog(props: {
     icon: <BotIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/bots" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:companion",
+    searchTerms: ["companion", "status", "board", "controller", "gamepad", "away", "distance"],
+    title: gt`Toggle companion view`,
+    icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "companion.toggle",
+    run: async () => {
+      toggleCompanionMode();
     },
   });
 

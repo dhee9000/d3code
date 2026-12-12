@@ -157,6 +157,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+alt+x", command: "request.decline", when: "!terminalFocus" },
   { key: "mod+alt+v", command: "announce.toggle", when: "!terminalFocus" },
   { key: "mod+alt+m", command: "composer.send", when: "!terminalFocus" },
+  { key: "mod+alt+k", command: "companion.toggle" },
   ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
     key: `mod+${index + 1}`,
     command,

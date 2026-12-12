@@ -10,6 +10,7 @@ import { overlayModeForCommand } from "../components/CommandPalette.logic";
 import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
 import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
 import { toastManager } from "../components/ui/toast";
+import { toggleCompanionMode } from "../companion/companionMode";
 import { getClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
 import { m } from "../i18n/messages";
@@ -120,6 +121,12 @@ export function installCommandPaletteCommands(
         const enabled = !getClientSettings().announceAttentionEnabled;
         void updateClientSettings({ announceAttentionEnabled: enabled });
         speak(m(enabled ? msg("Announcements on.") : msg("Announcements off.")));
+      },
+      "companion.toggle": (event) => {
+        consume(event);
+        if (event.repeat) return;
+        dispatchCommandPalette({ _tag: "SetOpen", open: false });
+        toggleCompanionMode();
       },
       "commandPalette.toggle": toggleOverlay("commandPalette.toggle"),
       "filePicker.toggle": toggleOverlay("filePicker.toggle"),

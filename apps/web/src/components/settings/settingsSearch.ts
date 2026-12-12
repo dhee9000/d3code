@@ -670,6 +670,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
   },
   {
+    id: "companion-view",
+    title: msg("Companion view"),
+    to: "/settings/companion",
+    searchTerms: [msg("status board distance wall tablet away from keyboard big text")],
+  },
+  {
     id: "companion-controller",
     title: msg("Game controller"),
     to: "/settings/companion",

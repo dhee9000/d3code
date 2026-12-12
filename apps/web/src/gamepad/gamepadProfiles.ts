@@ -1,5 +1,5 @@
 import type { ClientSettings, GamepadBinding, GamepadBindings } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { type M, msg } from "gt-react";
 
 export type GamepadInput = Pick<GamepadBinding, "button" | "axis">;
 
@@ -20,6 +20,18 @@ export interface GamepadProfile {
   /** The marking on each input, by input key. */
   readonly labels: Readonly<Record<string, string>>;
   readonly bindings: GamepadBindings;
+}
+
+/** The marking on an input, or its number on a controller with no profile. */
+export function gamepadInputLabel(
+  input: GamepadInput,
+  profile: GamepadProfile | null,
+  messages: M,
+): string {
+  const label = profile?.labels[gamepadInputKey(input)];
+  if (label !== undefined) return messages(label);
+  if (input.axis === undefined) return String(input.button);
+  return `${messages(msg`Axis ${{ axis: String(input.button) }}`)} ${input.axis === "negative" ? "−" : "+"}`;
 }
 
 const DPAD_UP = msg("D-pad up");
@@ -54,7 +66,7 @@ const EIGHTBITDO_ZERO_2: GamepadProfile = {
     { button: 4, press: "thread.readStatus" },
     { button: 6, press: "thread.previousAttention" },
     { button: 7, press: "thread.nextAttention" },
-    { button: 10, press: "announce.toggle" },
+    { button: 10, press: "announce.toggle", hold: "companion.toggle" },
     { button: 11, press: "composer.send", hold: "commandPalette.toggle" },
     { button: 1, axis: "negative", press: "thread.previous" },
     { button: 1, axis: "positive", press: "thread.next" },

@@ -10,6 +10,26 @@ export function listSpeechOutputVoices(): ReadonlyArray<SpeechSynthesisVoice> {
   return window.speechSynthesis.getVoices();
 }
 
+export interface SpokenLine {
+  readonly id: number;
+  readonly text: string;
+}
+
+let lastSpoken: SpokenLine = { id: 0, text: "" };
+const spokenListeners = new Set<() => void>();
+
+/** The last thing said, so a screen can show it to someone who missed it. */
+export function getLastSpoken(): SpokenLine {
+  return lastSpoken;
+}
+
+export function subscribeLastSpoken(listener: () => void): () => void {
+  spokenListeners.add(listener);
+  return () => {
+    spokenListeners.delete(listener);
+  };
+}
+
 /** Says `text`, cutting off whatever was being said; returns false when the device cannot speak. */
 export function speak(text: string): boolean {
   if (!speechOutputAvailable()) return false;
@@ -25,6 +45,8 @@ export function speak(text: string): boolean {
           .getVoices()
           .find((candidate) => candidate.name === speechOutputVoice);
   if (voice) utterance.voice = voice;
+  lastSpoken = { id: lastSpoken.id + 1, text: trimmed };
+  for (const listener of spokenListeners) listener();
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(utterance);
   return true;

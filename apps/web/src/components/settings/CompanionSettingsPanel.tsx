@@ -4,10 +4,11 @@ import {
   type KeybindingCommand,
   STATIC_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
-import { Gamepad2Icon, PlusIcon, Trash2Icon, Volume2Icon } from "lucide-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { Gamepad2Icon, MonitorIcon, PlusIcon, Trash2Icon, Volume2Icon } from "lucide-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
+import { setCompanionMode } from "../../companion/companionMode";
 import {
   getConnectedGamepadIds,
   subscribeGamepadConnections,
@@ -16,9 +17,9 @@ import {
 import {
   GAMEPAD_PROFILES,
   type GamepadInput,
-  type GamepadProfile,
   gamepadBindingsFor,
   gamepadInputKey,
+  gamepadInputLabel,
   gamepadProfileFor,
   sameGamepadInput,
 } from "../../gamepad/gamepadProfiles";
@@ -32,7 +33,6 @@ import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -52,17 +52,6 @@ function useSpeechVoices(): ReadonlyArray<SpeechSynthesisVoice> {
     return () => window.speechSynthesis.removeEventListener("voiceschanged", refresh);
   }, []);
   return voices;
-}
-
-function inputLabel(
-  input: GamepadInput,
-  profile: GamepadProfile | null,
-  messages: MessageResolver,
-): string {
-  const label = profile?.labels[gamepadInputKey(input)];
-  if (label !== undefined) return messages(label);
-  if (input.axis === undefined) return String(input.button);
-  return `${messages(msg`Axis ${{ axis: String(input.button) }}`)} ${input.axis === "negative" ? "−" : "+"}`;
 }
 
 function CommandSelect({
@@ -188,6 +177,18 @@ export function CompanionSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <SettingsSection id="companion-view" title={gt`Companion view`}>
+        <SettingsRow
+          {...setting("companion-view")}
+          description={gt`Shows the open thread's status, and the other threads that want you, large enough to read from across the room. Controller buttons and shortcuts keep working on the open thread.`}
+          control={
+            <Button size="sm" variant="outline" onClick={() => setCompanionMode(true)}>
+              <MonitorIcon />
+              <T>Open companion view</T>
+            </Button>
+          }
+        />
+      </SettingsSection>
       <SettingsSection id="companion-controller" title={gt`Game controller`}>
         <SettingsRow
           {...setting("companion-controller")}
@@ -211,7 +212,7 @@ export function CompanionSettingsPanel() {
           status={
             lastInput === null
               ? undefined
-              : gt`Last pressed: ${inputLabel(lastInput, profile, messages)}`
+              : gt`Last pressed: ${gamepadInputLabel(lastInput, profile, messages)}`
           }
           control={
             <Select
@@ -250,7 +251,7 @@ export function CompanionSettingsPanel() {
                   }
                 >
                   <Gamepad2Icon aria-hidden />
-                  {inputLabel(binding, profile, messages)}
+                  {gamepadInputLabel(binding, profile, messages)}
                 </Kbd>
                 <Button
                   size="xs"
