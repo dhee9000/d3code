@@ -50,6 +50,7 @@ export function setCompanionView(next: CompanionView): void {
   if (view === next) return;
   view = next;
   focus = null;
+  guideOpen = false;
   publish();
 }
 
@@ -62,6 +63,7 @@ export function toggleCompanionOverview(): void {
     view = view === "overview" ? "thread" : "overview";
   }
   focus = null;
+  guideOpen = false;
   publish();
 }
 

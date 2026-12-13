@@ -100,9 +100,9 @@ export function ControllerComposerGuide({
           {draft}
         </p>
       )}
-      <div className="flex min-w-0 items-center gap-4">
+      <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
         {state.voice === "idle" ? null : (
-          <span className="flex min-w-0 flex-1 items-center gap-3 text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-3 text-muted-foreground">
             {voiceMeterKey === null ? null : (
               <ComposerDictationLevel
                 size="compact"
@@ -113,7 +113,7 @@ export function ControllerComposerGuide({
             {state.voice === "listening" ? gt`Listening…` : gt`Writing it down…`}
           </span>
         )}
-        <ul className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
+        <ul className="flex min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
           {current.map((action) => (
             <GuideAction key={action.id} action={action} controller={controller} />
           ))}

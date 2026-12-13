@@ -52,6 +52,14 @@ export const TONE_RAIL: Readonly<Record<BoardTone, string>> = {
   quiet: "bg-border",
 };
 
+export const TONE_BORDER: Readonly<Record<BoardTone, string>> = {
+  attention: "border-warning/70",
+  failed: "border-destructive/70",
+  working: "border-info/45",
+  done: "border-success/45",
+  quiet: "border-border",
+};
+
 const TONE_ICON: Readonly<Record<BoardTone, LucideIcon>> = {
   attention: HandIcon,
   failed: TriangleAlertIcon,

@@ -1,13 +1,9 @@
 import type { KeybindingCommand } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-
-import { toggleCompanionGuide, useCompanionGuideOpen } from "../../companion/companionMode";
 import { gamepadBindingKey } from "../../gamepad/gamepadProfiles";
 import { type GamepadController, useGamepadController } from "../../gamepad/useGamepadController";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "../settings/KeybindingsSettings.logic";
-import { Button } from "../ui/button";
 import { GamepadGlyph } from "./GamepadGlyph";
 
 // A guide read at a glance wants one word, not the settings page's full command name.
@@ -60,7 +56,8 @@ export function ControllerHint({
   );
 }
 
-function ControllerLegend({ controller }: { controller: Controller }) {
+/** Every input the controller has, for learning them; the bar shows only the few that matter now. */
+export function ControllerLegend({ controller }: { controller: Controller }) {
   const gt = useGT();
   const messages = useMessages();
   // A command bound twice, as on a D-pad and a stick, is listed once.
@@ -97,53 +94,26 @@ export interface ControllerGuideHint {
   readonly label?: string;
 }
 
-/**
- * The few inputs that matter on this screen, floating in the board's bottom margin. The whole
- * list opens above it on request.
- */
-export function ControllerGuide({
+/** The few inputs that matter on this screen, in one line. */
+export function ControllerHints({
   controller,
   hints,
 }: {
-  controller: Controller | null;
+  controller: Controller;
   hints: ReadonlyArray<ControllerGuideHint>;
 }) {
-  const gt = useGT();
   const messages = useMessages();
-  const open = useCompanionGuideOpen();
-  if (controller === null) return null;
-  const shown = hints.flatMap((hint) => {
-    const binding = controller.bindings.find((candidate) => candidate.press === hint.command);
-    return binding === undefined ? [] : [{ ...hint, binding }];
-  });
   return (
-    <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col items-center gap-3">
-      {open ? (
-        <div
-          id="companion-controller-legend"
-          className="pointer-events-auto max-h-[70dvh] w-full max-w-6xl overflow-y-auto rounded-3xl border border-border bg-popover p-6 text-popover-foreground shadow-xl motion-safe:animate-step-in"
-        >
-          <ControllerLegend controller={controller} />
-        </div>
-      ) : null}
-      <div className="pointer-events-auto flex max-w-full items-center gap-5 overflow-hidden rounded-full border border-border bg-popover py-1 pr-1 pl-4 text-base text-popover-foreground shadow-lg">
-        {shown.map((hint) => (
-          <span key={hint.command} className="flex shrink-0 items-center gap-2">
-            <GamepadGlyph binding={hint.binding} profile={controller.profile} />
+    <ul className="flex min-w-0 items-center gap-5 overflow-hidden">
+      {hints.map((hint) => {
+        const binding = controller.bindings.find((candidate) => candidate.press === hint.command);
+        return binding === undefined ? null : (
+          <li key={hint.command} className="flex shrink-0 items-center gap-2">
+            <GamepadGlyph binding={binding} profile={controller.profile} />
             {hint.label ?? shortCommandLabel(hint.command, messages)}
-          </span>
-        ))}
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls="companion-controller-legend"
-          onClick={toggleCompanionGuide}
-        >
-          {open ? <ChevronDownIcon /> : <ChevronUpIcon />}
-          {open ? gt`Hide controls` : gt`All controls`}
-        </Button>
-      </div>
-    </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -19,7 +19,8 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { type CommandHandler, registerCommands } from "../../shortcuts/dispatcher";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
-import { type BoardRow, TONE_RAIL, TONE_TEXT } from "./boardState";
+import { type BoardRow, TONE_BORDER, TONE_RAIL, TONE_TEXT } from "./boardState";
+import { COMPANION_BAR_INSET, CompanionBar, type CompanionBarProps } from "./CompanionBar";
 
 const ARROW_KEYS: Readonly<Record<string, CompanionFocusDirection>> = {
   ArrowUp: "up",
@@ -56,14 +57,15 @@ function AgentBlock({
         type="button"
         aria-current={current ? "true" : undefined}
         className={cn(
-          "relative flex size-full flex-col gap-2 overflow-hidden rounded-3xl py-5 pr-6 pl-9 text-left outline-none motion-safe:transition-colors xl:gap-3 xl:py-6 xl:pr-8 xl:pl-11",
-          focused ? "bg-accent" : "bg-muted/40 hover:bg-accent/60",
+          "relative flex size-full flex-col gap-2 overflow-hidden rounded-lg border py-4 pr-5 pl-7 text-left outline-none motion-safe:transition-colors xl:gap-2.5 xl:py-5 xl:pr-7 xl:pl-9",
+          TONE_BORDER[row.tone],
+          focused ? "bg-accent" : "bg-muted/30 hover:bg-accent/60",
         )}
         onFocus={() => setCompanionFocus(row.key)}
         onClick={() => onOpen(row.key)}
       >
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-2.5", TONE_RAIL[row.tone])} />
-        <span className="flex w-full items-center gap-4 text-xl">
+        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-2", TONE_RAIL[row.tone])} />
+        <span className="flex w-full shrink-0 items-center gap-4 text-xl">
           <span
             className={cn("flex shrink-0 items-center gap-2.5 font-medium", TONE_TEXT[row.tone])}
           >
@@ -77,18 +79,18 @@ function AgentBlock({
             </span>
           )}
         </span>
-        <span className="line-clamp-2 shrink-0 text-3xl leading-tight font-semibold tracking-tight xl:text-4xl">
+        <span className="line-clamp-2 shrink-0 text-3xl leading-tight font-semibold tracking-tight xl:text-4xl [@media(max-height:780px)]:line-clamp-1">
           {row.thread.title}
         </span>
         {statusLine === null ? null : (
-          <span className="line-clamp-3 text-xl leading-snug text-muted-foreground xl:text-2xl">
+          <span className="line-clamp-3 text-xl leading-snug text-muted-foreground xl:text-2xl [@media(max-height:780px)]:line-clamp-2">
             {statusLine}
           </span>
         )}
         {focused ? (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-3xl ring-4 ring-foreground ring-inset"
+            className="pointer-events-none absolute inset-0 rounded-[inherit] ring-4 ring-foreground ring-inset"
           />
         ) : null}
       </button>
@@ -96,24 +98,27 @@ function AgentBlock({
   );
 }
 
-/** Every open thread as one block, a screenful at a time, with a focus the controller moves. */
+const COLUMNS = 2;
+const ROWS = 3;
+
+/** Every open thread as one block of a fixed grid, a screenful at a time, with a focus the controller moves. */
 export function CompanionOverview({
   rows,
   activeKey,
   projectTitleOf,
   onOpen,
+  bar,
 }: {
   rows: ReadonlyArray<BoardRow>;
   activeKey: string | null;
   projectTitleOf: (row: BoardRow) => string | null;
   onOpen: (row: BoardRow) => void;
+  bar: CompanionBarProps;
 }) {
   const gt = useGT();
-  const wide = useMediaQuery("lg");
-  const tall = useMediaQuery("(min-height: 880px)");
-  const columns = wide ? 2 : 1;
-  const pageRows = (tall ? 3 : 2) + (wide ? 0 : 1);
-  const pageSize = columns * pageRows;
+  const landscape = useMediaQuery("(min-width: 800px) and (min-aspect-ratio: 1/1)");
+  const columns = landscape ? COLUMNS : 1;
+  const pageSize = columns * ROWS;
 
   const keys = rows.map((row) => row.key);
   const focusedKey = resolveCompanionFocus(keys, useCompanionFocus(), activeKey);
@@ -122,10 +127,6 @@ export function CompanionOverview({
     Math.max(0, focusedKey === null ? 0 : keys.indexOf(focusedKey)) / pageSize,
   );
   const shown = rows.slice(page * pageSize, (page + 1) * pageSize);
-  // A lone page lets its blocks grow; further pages keep one size so paging does not reflow.
-  const gridRows =
-    pageCount > 1 ? pageRows : Math.max(Math.ceil(shown.length / columns), wide ? 2 : 3);
-
   const open = useStableCallback((key: string) => {
     const row = rows.find((candidate) => candidate.key === key);
     if (row !== undefined) onOpen(row);
@@ -187,54 +188,66 @@ export function CompanionOverview({
     [],
   );
 
-  if (rows.length === 0) {
-    return (
-      <p className="flex-1 text-2xl text-muted-foreground motion-safe:animate-step-in">{gt`No open threads.`}</p>
-    );
-  }
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 motion-safe:animate-step-in">
-      <ul
-        className="grid min-h-0 flex-1 gap-3 xl:gap-4"
-        style={{
-          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${gridRows}, minmax(0, 1fr))`,
-        }}
-      >
-        {shown.map((row) => (
-          <AgentBlock
-            key={row.key}
-            row={row}
-            projectTitle={projectTitleOf(row)}
-            focused={row.key === focusedKey}
-            current={row.key === activeKey}
-            onOpen={open}
-          />
-        ))}
-      </ul>
-      {pageCount > 1 ? (
-        <div className="flex shrink-0 items-center justify-center gap-1 text-lg text-muted-foreground">
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={gt`Previous page`}
-            disabled={page === 0}
-            onClick={() => showPage(page - 1)}
-          >
-            <ChevronLeftIcon />
-          </Button>
-          <span className="tabular-nums">{gt`Page ${String(page + 1)} of ${String(pageCount)}`}</span>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={gt`Next page`}
-            disabled={page === pageCount - 1}
-            onClick={() => showPage(page + 1)}
-          >
-            <ChevronRightIcon />
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    <>
+      <CompanionBar
+        {...bar}
+        pager={
+          pageCount > 1 ? (
+            <div className="flex items-center font-normal text-muted-foreground">
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={gt`Previous page`}
+                disabled={page === 0}
+                onClick={() => showPage(page - 1)}
+              >
+                <ChevronLeftIcon />
+              </Button>
+              <span className="px-1 whitespace-nowrap tabular-nums">{gt`Page ${String(page + 1)} of ${String(pageCount)}`}</span>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={gt`Next page`}
+                disabled={page === pageCount - 1}
+                onClick={() => showPage(page + 1)}
+              >
+                <ChevronRightIcon />
+              </Button>
+            </div>
+          ) : null
+        }
+      />
+      {rows.length === 0 ? (
+        <p
+          className={cn(
+            "flex size-full items-center justify-center text-3xl text-muted-foreground",
+            COMPANION_BAR_INSET,
+          )}
+        >{gt`No open threads.`}</p>
+      ) : (
+        <ul
+          className={cn(
+            "grid size-full gap-2 px-2 pb-2 motion-safe:animate-step-in",
+            COMPANION_BAR_INSET,
+          )}
+          style={{
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
+          }}
+        >
+          {shown.map((row) => (
+            <AgentBlock
+              key={row.key}
+              row={row}
+              projectTitle={projectTitleOf(row)}
+              focused={row.key === focusedKey}
+              current={row.key === activeKey}
+              onOpen={open}
+            />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
