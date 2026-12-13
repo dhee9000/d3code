@@ -67,7 +67,7 @@ void ui_status_right(const gadget_ui_t *ui, char *out, size_t cap) {
 lv_color_t ui_footer(gadget_ui_t *ui, char *out, size_t cap) {
   gadget_app_t *app = ui->app;
   if (app->note_kind != GADGET_NOTE_NONE) {
-    lv_snprintf(out, cap, "%s", ui_text(app->note));
+    lv_snprintf(out, cap, "%s", app->note);
     return app->note_kind == GADGET_NOTE_OK ? UI_GOOD : UI_BAD;
   }
   gadget_app_hint(app, out, cap);
@@ -80,31 +80,74 @@ bool ui_touch_actions(gadget_ui_t *ui, const gadget_row_t *row) {
          !row->stale && !gadget_model_pending_for(&app->model, row->id);
 }
 
-/* Montserrat as built into LVGL stops at ASCII. Punctuation the server and models like is
-   swapped for its plain form; anything else unknown is left for LVGL to draw as a box. */
-const char *ui_text(const char *text) {
-  static char out[UI_TEXT_SIZE];
+/* One code point of well-formed UTF-8, or 0 after stepping over a byte that does not start one. */
+static uint32_t next_point(const char **text) {
+  const unsigned char *bytes = (const unsigned char *)*text;
+  int extra = -1;
+  if (bytes[0] < 0x80) extra = 0;
+  if ((bytes[0] & 0xE0) == 0xC0) extra = 1;
+  if ((bytes[0] & 0xF0) == 0xE0) extra = 2;
+  if ((bytes[0] & 0xF8) == 0xF0) extra = 3;
+  uint32_t point = extra > 0 ? bytes[0] & (0x3FU >> extra) : bytes[0];
+  int used = 1;
+  while (used <= extra && (bytes[used] & 0xC0) == 0x80) point = point << 6 | (bytes[used++] & 0x3F);
+  if (used <= extra || extra < 0) {
+    *text += 1;
+    return 0;
+  }
+  *text += used;
+  return point;
+}
+
+/* Marks that only change the character beside them: without that character's glyph they have
+   nothing to say, and a decomposed accent is better lost than drawn as a gap. */
+static bool is_modifier(uint32_t point) {
+  return (point < 0x20 && point != '\n' && point != '\t') || point == 0x7F || point == 0xAD ||
+         (point >= 0x300 && point <= 0x36F) || (point >= 0x200B && point <= 0x200F) ||
+         point == 0x2060 || point == 0x20E3 || (point >= 0xFE00 && point <= 0xFE0F) ||
+         point == 0xFEFF || (point >= 0x1F3FB && point <= 0x1F3FF) ||
+         (point >= 0xE0000 && point <= 0xE007F);
+}
+
+/* The plain form of a character the fonts lack, where it has one. */
+static const char *plain_form(uint32_t point) {
   static const struct {
-    const char *from;
-    const char *to;
-  } swaps[] = {{"\xE2\x80\xA6", "..."}, {"\xE2\x80\x94", "-"}, {"\xE2\x80\x93", "-"},
-               {"\xE2\x80\x98", "'"},   {"\xE2\x80\x99", "'"}, {"\xE2\x80\x9C", "\""},
-               {"\xE2\x80\x9D", "\""},  {"\xC2\xA0", " "},     {"\xE2\x86\x92", "->"}};
+    uint16_t first, last;
+    const char *plain;
+  } forms[] = {{'\t', '\t', " "},      {0x2000, 0x200A, " "}, {0x2011, 0x2012, "-"},
+               {0x2015, 0x2015, "-"},  {0x201B, 0x201B, "'"}, {0x201F, 0x201F, "\""},
+               {0x2028, 0x2029, "\n"}, {0x202F, 0x202F, " "}, {0x21D2, 0x21D2, "=>"},
+               {0x3000, 0x3000, " "}};
+  for (size_t i = 0; i < sizeof(forms) / sizeof(forms[0]); i++) {
+    if (point >= forms[i].first && point <= forms[i].last) return forms[i].plain;
+  }
+  return NULL;
+}
+
+/* A run of characters with no glyph in `font` or its fallbacks (another script, emoji) becomes
+   one middle dot, so nothing is ever drawn as a box. */
+const char *ui_text(const lv_font_t *font, const char *text) {
+  static char out[UI_TEXT_SIZE];
   size_t length = 0;
+  bool in_gap = false;
   while (*text != '\0' && length + 4 < sizeof(out)) {
-    size_t swap = 0;
-    while (swap < sizeof(swaps) / sizeof(swaps[0]) &&
-           strncmp(text, swaps[swap].from, strlen(swaps[swap].from)) != 0) {
-      swap++;
-    }
-    if (swap < sizeof(swaps) / sizeof(swaps[0])) {
-      size_t added = strlen(swaps[swap].to);
-      memcpy(out + length, swaps[swap].to, added);
-      length += added;
-      text += strlen(swaps[swap].from);
+    const char *from = text;
+    uint32_t point = next_point(&text);
+    const char *put = from;
+    size_t size = (size_t)(text - from);
+    lv_font_glyph_dsc_t glyph;
+    if (is_modifier(point)) continue;
+    if (point != '\n' && !lv_font_get_glyph_dsc(font, &glyph, point, 0)) {
+      put = plain_form(point);
+      if (put == NULL && in_gap) continue;
+      in_gap = put == NULL;
+      if (put == NULL) put = "\xC2\xB7";
+      size = strlen(put);
     } else {
-      out[length++] = *text++;
+      in_gap = false;
     }
+    memcpy(out + length, put, size);
+    length += size;
   }
   out[length] = '\0';
   return out;
@@ -130,7 +173,7 @@ lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color, co
   lv_obj_t *label = lv_label_create(parent);
   lv_obj_set_style_text_font(label, font, 0);
   lv_obj_set_style_text_color(label, color, 0);
-  lv_label_set_text(label, ui_text(text));
+  lv_label_set_text(label, ui_text(font, text));
   return label;
 }
 
@@ -258,7 +301,8 @@ void gadget_ui_render(gadget_ui_t *ui) {
   gadget_row_t *row = gadget_app_detail_row(app);
   if (app->model.conn == GADGET_CONN_UNPAIRED) {
     bool failed = app->note_kind == GADGET_NOTE_ERROR;
-    layout->message(ui, "Pair this gadget", "In the app, open\nSettings -> Gadgets\n-> Add gadget",
+    layout->message(ui, "Pair this gadget",
+                    "In the app, open\nSettings \xE2\x86\x92 Gadgets\n\xE2\x86\x92 Add gadget",
                     failed ? app->note : (app->pair_hint != NULL ? app->pair_hint : ""),
                     failed ? UI_BAD : UI_TEXT_DIM);
   } else if (app->model.conn == GADGET_CONN_UPDATE) {

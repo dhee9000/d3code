@@ -1,7 +1,8 @@
 name: Firmware
 
 # Fork-only: builds the companion gadget core and its desktop simulator, runs
-# the C tests, and uploads the simulator's demo screens as an artifact.
+# the C tests, and uploads the simulator's demo screens as an artifact. Each
+# ESP board is built too, and uploaded as one binary to flash at offset 0.
 
 on:
   workflow_dispatch:
@@ -66,5 +67,68 @@ jobs:
         with:
           name: gadget-screens
           path: ${{ runner.temp }}/gadget-screens
+          if-no-files-found: error
+          retention-days: 14
+
+  esp:
+    name: ESP firmware (${{ matrix.board }})
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: espressif/idf:v5.4
+    strategy:
+      fail-fast: false
+      matrix:
+        board:
+          - waveshare-esp32-c6-lcd-147
+          - waveshare-esp32-c6-lcd-147-buttons
+    env:
+      BOARD: ${{ matrix.board }}
+    steps:
+      # Same reason as the host job; the container also runs as another user than the workspace's.
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/firmware/'
+          git checkout --detach FETCH_HEAD
+
+      - name: Build
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          set -euo pipefail
+          idf.py -C firmware/ports/esp-idf -B firmware/build/esp -DGADGET_BOARD="$BOARD" build
+
+      - name: Package
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          set -euo pipefail
+          out="$PWD/firmware/build/artifact"
+          mkdir -p "$out"
+          cd firmware/build/esp
+          chip="$(python -c 'import json; print(json.load(open("project_description.json"))["target"])')"
+          esptool.py --chip "$chip" merge_bin -o "$out/gadget-$BOARD.bin" @flash_args
+          cp flash_args "$out/flash_args.txt"
+          {
+            echo "gadget-$BOARD.bin is the bootloader, partition table, OTA data and app in one file."
+            echo "Flash it at offset 0:"
+            echo "  esptool.py --chip $chip write_flash 0x0 gadget-$BOARD.bin"
+            echo
+            echo "flash_args.txt lists the offsets the separate images were merged at."
+          } > "$out/FLASHING.txt"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gadget-${{ matrix.board }}
+          path: firmware/build/artifact
           if-no-files-found: error
           retention-days: 14

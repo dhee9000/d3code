@@ -2,6 +2,7 @@
 #define GADGET_UI_INTERNAL_H
 
 #include "gadget/ui.h"
+#include "ui_fonts.h"
 
 #define UI_BLACK lv_color_hex(0x000000)
 #define UI_ROW lv_color_hex(0x101317)
@@ -38,8 +39,8 @@ void ui_status_right(const gadget_ui_t *ui, char *out, size_t cap);
 lv_color_t ui_footer(gadget_ui_t *ui, char *out, size_t cap);
 /* True when the footer should be the touch buttons instead of text. */
 bool ui_touch_actions(gadget_ui_t *ui, const gadget_row_t *row);
-/* Text as the built-in fonts can draw it. */
-const char *ui_text(const char *text);
+/* Text as `font` can draw it. The result lasts until the next call. */
+const char *ui_text(const lv_font_t *font, const char *text);
 /* The first row to draw so the selection stays in a window of `fit` rows. */
 int ui_first_row(gadget_ui_t *ui, int fit);
 

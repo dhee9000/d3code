@@ -7,11 +7,10 @@
 #define LV_DEF_REFR_PERIOD 16
 #define LV_USE_LOG 0
 
-#define LV_FONT_MONTSERRAT_12 1
-#define LV_FONT_MONTSERRAT_14 1
-#define LV_FONT_MONTSERRAT_16 1
-#define LV_FONT_MONTSERRAT_20 1
-#define LV_FONT_DEFAULT &lv_font_montserrat_14
+/* The screens bring their own fonts (core/ui/fonts), so none of LVGL's is linked. */
+#define LV_FONT_MONTSERRAT_14 0
+#define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(gadget_font_14)
+#define LV_FONT_DEFAULT &gadget_font_14
 
 #define LV_BUILD_EXAMPLES 0
 

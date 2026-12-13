@@ -289,6 +289,15 @@ bool gadget_decode_pair_result(char *body, size_t len, const char **token, const
   return *token != NULL && (*token)[0] != '\0' && *name != NULL;
 }
 
+bool gadget_decode_strings(char *json, size_t len, const char *const *keys, const char **values,
+                           int count) {
+  jsmntok_t tokens[MAX_TOKENS];
+  doc_t doc;
+  if (!parse_doc(&doc, tokens, json, len)) return false;
+  for (int i = 0; i < count; i++) values[i] = take_string(&doc, find_key(&doc, 0, keys[i]));
+  return true;
+}
+
 typedef struct {
   char *out;
   size_t cap;
@@ -375,6 +384,14 @@ static size_t finish(writer_t *writer) {
   if (writer->overflow) return 0;
   writer->out[writer->len] = '\0';
   return writer->len;
+}
+
+size_t gadget_encode_string(char *out, size_t cap, const char *text) {
+  writer_t writer = {out, cap, 0, cap == 0};
+  put_string(&writer, text);
+  if (writer.overflow) return 0;
+  out[writer.len] = '\0';
+  return writer.len;
 }
 
 size_t gadget_encode_hello(char *out, size_t cap, const char *fw, const char *board,

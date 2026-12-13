@@ -20,8 +20,13 @@ static const char *const extra_rows[] = {
     "asked to run a command.\\ngit push origin main --force-with-lease\\nThis rewrites the remote "
     "branch, so anyone who pulled since the last release will need to reset. Working directory: "
     "~/Repos/website\",\"at\":1797175040}}",
-    "{\"t\":\"thread\",\"row\":{\"id\":\"demo-billing\",\"title\":\"Migrate the billing tables\","
-    "\"project\":\"api\",\"phase\":\"failed\",\"at\":1797175030}}",
+    /* Accents, typographic punctuation and a decomposed accent, to show what the fonts cover. */
+    "{\"t\":\"thread\",\"row\":{\"id\":\"demo-billing\","
+    "\"title\":\"Señor Łukasz naïve façade — “quoted” … → done\","
+    "\"project\":\"café-Österreich\",\"phase\":\"failed\","
+    "\"ask\":\"Ærø, Ålesund et l’été : « ça coûte 5 € », „Größe“ ≤ 3 × 2. "
+    "Čeština, żółć, ő, ş, ț, cafe\\u0301. Ελληνικά and русский are not "
+    "covered 🙂.\",\"at\":1797175030}}",
     "{\"t\":\"thread\",\"row\":{\"id\":\"demo-settings\",\"title\":\"Refactor the settings page\","
     "\"project\":\"t3code\",\"phase\":\"done\",\"at\":1797175020}}",
     "{\"t\":\"thread\",\"row\":{\"id\":\"demo-changelog\",\"title\":\"Write the changelog\","

@@ -10,6 +10,8 @@
 
 enum { KEY_UP, KEY_DOWN, KEY_OK, KEY_BACK, KEY_TALK };
 
+/* A test of a real board includes its file from firmware/boards/ first. */
+#ifndef GADGET_BOARD_NAME
 #define GADGET_BOARD_NAME "test-board"
 #define GADGET_BOARD_DISPLAY 1
 #define GADGET_BOARD_LED 1
@@ -30,6 +32,7 @@ enum { KEY_UP, KEY_DOWN, KEY_OK, KEY_BACK, KEY_TALK };
   X(KEY_OK, BUTTON, OK, "OK")       \
   X(KEY_BACK, BUTTON, BACK, "Back") \
   X(KEY_TALK, BUTTON, TALK, "Talk")
+#endif
 #include "gadget/board.h"
 GADGET_BOARD_DEFINE(fake_board);
 

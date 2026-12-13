@@ -1,7 +1,7 @@
 #ifndef GADGET_UI_H
 #define GADGET_UI_H
 
-/* The screens, for boards with a display. Needs LVGL 9 with Montserrat 12, 14, 16 and 20. */
+/* The screens, for boards with a display. Needs LVGL 9; the fonts come with the screens. */
 
 #include "gadget/app.h"
 #include "lvgl.h"

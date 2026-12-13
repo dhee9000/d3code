@@ -19,7 +19,17 @@ function(gadget_add_ui)
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_tall.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_round.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_12.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_14.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_16.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_20.c
   )
+  foreach(size ${GADGET_FONT_OMIT})
+    target_compile_definitions(gadget_ui PUBLIC GADGET_FONT_${size}=0)
+  endforeach()
+  if(GADGET_FONT_FALLBACK)
+    target_compile_definitions(gadget_ui PUBLIC GADGET_FONT_FALLBACK=${GADGET_FONT_FALLBACK})
+  endif()
   target_link_libraries(gadget_ui PUBLIC gadget_core lvgl)
   target_compile_options(gadget_ui PRIVATE -Wall -Wextra -Wshadow)
   if(GADGET_WERROR)

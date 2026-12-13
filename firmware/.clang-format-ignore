@@ -1,3 +1,5 @@
 core/include/gadget/protocol_gen.h
+core/ui/fonts/**
 third_party/**
 build/**
+ports/esp-idf/managed_components/**

@@ -246,11 +246,12 @@ static void show_detail(gadget_app_t *app, gadget_row_t *row, uint64_t now) {
 
 void gadget_app_ask_shown(gadget_app_t *app, const gadget_row_t *row, int scroll_max) {
   if (app->view != GADGET_VIEW_DETAIL || strcmp(row->id, app->detail_id) != 0) return;
-  if (!app->shown || strcmp(app->shown_id, row->id) != 0 ||
+  if (!app->shown || strcmp(app->shown_id, row->id) != 0 || app->shown_phase != row->phase ||
       strcmp(app->shown_request, row->request) != 0) {
     app->shown = true;
     strcpy(app->shown_id, row->id);
     strcpy(app->shown_request, row->request);
+    app->shown_phase = row->phase;
     app->shown_ms = now_of(app);
   }
   app->scroll_max = (int16_t)(scroll_max > 0 ? scroll_max : 0);
@@ -306,6 +307,8 @@ static void answer(gadget_app_t *app, gadget_command_t command, gadget_row_t *ro
 
 static void stop(gadget_app_t *app, gadget_row_t *row, uint64_t now) {
   if (row->phase != GADGET_PHASE_WORKING) return;
+  /* Like an answer, never from the press that opened the screen or one right behind it. */
+  if (now - app->shown_ms < GADGET_ANSWER_ARM_MS) return;
   if (!app->model.can_stop) {
     set_note(app, GADGET_NOTE_ERROR, "This gadget may not stop threads.", now);
     return;
@@ -319,15 +322,22 @@ static void toggle_quiet(gadget_app_t *app, uint64_t now) {
   set_note(app, GADGET_NOTE_OK, app->model.quiet ? "Quiet on" : "Quiet off", now);
 }
 
+/* With no way to go up, going down past the end starts again at the top. */
+static bool wraps(const gadget_app_t *app) {
+  return !gadget_board_has_input(app->hal.board, GADGET_IN_UP);
+}
+
 static void board_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge, bool tap,
                         uint64_t now) {
   gadget_model_t *model = &app->model;
   bool press = edge == GADGET_EDGE_PRESS;
+  int position = gadget_model_selected(model) + (input == GADGET_IN_UP ? -1 : 1);
   switch (input) {
     case GADGET_IN_UP:
     case GADGET_IN_DOWN:
       if (!press) break;
-      gadget_model_select(model, gadget_model_selected(model) + (input == GADGET_IN_UP ? -1 : 1));
+      if (position >= gadget_model_count(model) && wraps(app)) position = 0;
+      gadget_model_select(model, position);
       gadget_model_mark_seen(model, gadget_model_selected_row(model));
       break;
     case GADGET_IN_OK:
@@ -360,7 +370,12 @@ static void detail_input(gadget_app_t *app, gadget_row_t *row, gadget_input_t in
   switch (input) {
     case GADGET_IN_UP:
     case GADGET_IN_DOWN:
-      if (press) gadget_app_set_scroll(app, app->scroll + (input == GADGET_IN_UP ? -1 : 1));
+      if (!press) break;
+      if (input == GADGET_IN_DOWN && app->scroll == app->scroll_max && wraps(app)) {
+        gadget_app_set_scroll(app, 0);
+      } else {
+        gadget_app_set_scroll(app, app->scroll + (input == GADGET_IN_UP ? -1 : 1));
+      }
       break;
     case GADGET_IN_BACK:
       if (tap) {
@@ -375,7 +390,12 @@ static void detail_input(gadget_app_t *app, gadget_row_t *row, gadget_input_t in
       if (press) show_board(app);
       break;
     case GADGET_IN_OK:
-      if (hold) answer(app, GADGET_CMD_APPROVE, row, now);
+      if (hold) {
+        answer(app, GADGET_CMD_APPROVE, row, now);
+      } else if (tap && !gadget_board_has_input(app->hal.board, GADGET_IN_BACK) &&
+                 !gadget_board_has_input(app->hal.board, GADGET_IN_LEFT)) {
+        show_board(app);
+      }
       break;
     case GADGET_IN_APPROVE:
       if (press) answer(app, GADGET_CMD_APPROVE, row, now);
@@ -475,10 +495,20 @@ void gadget_app_init(gadget_app_t *app, const gadget_hal_t *hal, const char *fw)
   sync_conn(app);
 }
 
+/* A new server or token: whatever link there was is to the wrong place. */
+static void restart_link(gadget_app_t *app) {
+  uint64_t now = now_of(app);
+  if (app->link != GADGET_LINK_IDLE) drop_link(app, now);
+  app->attempt = 0;
+  app->retry_at_ms = now;
+  sync_conn(app);
+}
+
 void gadget_app_set_url(gadget_app_t *app, const char *url) {
   if (strlen(url) >= sizeof(app->url) || strcmp(url, app->url) == 0) return;
   strcpy(app->url, url);
   app->hal.storage->set(app->hal.storage->ctx, "url", url);
+  restart_link(app);
 }
 
 bool gadget_app_pair(gadget_app_t *app, const char *code, const char *name) {
@@ -503,9 +533,12 @@ bool gadget_app_pair(gadget_app_t *app, const char *code, const char *name) {
   app->hal.storage->set(app->hal.storage->ctx, "name", given);
   gadget_utf8_copy(app->model.name, sizeof(app->model.name), given);
   app->note_kind = GADGET_NOTE_NONE;
-  app->retry_at_ms = now;
-  sync_conn(app);
+  restart_link(app);
   return true;
+}
+
+void gadget_app_unpair(gadget_app_t *app) {
+  forget_token(app);
 }
 
 void gadget_app_tick(gadget_app_t *app) {
@@ -576,6 +609,9 @@ void gadget_app_hint(gadget_app_t *app, char *out, size_t cap) {
       append(out, cap, ": approve\n");
       append(out, cap, decline);
       append(out, cap, ": decline");
+    } else if (approve != NULL && !gadget_board_has_input(board, GADGET_IN_BACK)) {
+      append(out, cap, approve);
+      append(out, cap, ": approve\nDecline in the app");
     } else {
       append(out, cap, "Hold ");
       append(out, cap, label_of(board, GADGET_IN_OK, "OK"));

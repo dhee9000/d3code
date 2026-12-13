@@ -242,6 +242,55 @@ static void test_stop_and_summary(void) {
   CHECK_STR(hint, "Hold OK: approve\nHold Back: decline");
 }
 
+#define ROW(id, phase, extra, at)               \
+  "{\"t\":\"thread\",\"row\":{\"id\":\"" id     \
+  "\",\"title\":\"Renamed\",\"project\":\"p\"," \
+  "\"phase\":\"" phase "\"," extra "\"at\":" at "}}"
+
+static void test_hold_through_updates(void) {
+  /* The shown thread reported again, with nothing about its ask changed, leaves a hold alone. */
+  go_online();
+  tap(GADGET_IN_DOWN);
+  tap(GADGET_IN_OK);
+  run(GADGET_ANSWER_ARM_MS);
+  press(GADGET_IN_BACK);
+  run(200);
+  fake_event(GADGET_LINK_FRAME, ROW("worker", "working", "", "9"));
+  run(200);
+  fake_event(GADGET_LINK_FRAME, ROW("worker", "working", "", "10"));
+  run(GADGET_HOLD_MS);
+  release(GADGET_IN_BACK);
+  CHECK_STR(last_sent(), "{\"t\":\"stop\",\"id\":1,\"thread\":\"worker\"}");
+  CHECK(app.view == GADGET_VIEW_DETAIL);
+
+  go_online();
+  tap(GADGET_IN_OK);
+  run(GADGET_ANSWER_ARM_MS);
+  press(GADGET_IN_OK);
+  run(200);
+  fake_event(GADGET_LINK_FRAME,
+             ROW("asked", "approval", "\"request\":\"req-1\",\"ask\":\"Run rm?\",", "9"));
+  run(GADGET_HOLD_MS);
+  release(GADGET_IN_OK);
+  CHECK_STR(last_sent(), "{\"t\":\"approve\",\"id\":1,\"thread\":\"asked\",\"request\":\"req-1\"}");
+
+  /* A thread that became something else under the key is not what the owner held it for. */
+  go_online();
+  tap(GADGET_IN_DOWN);
+  tap(GADGET_IN_OK);
+  run(GADGET_ANSWER_ARM_MS);
+  press(GADGET_IN_BACK);
+  run(200);
+  fake_event(GADGET_LINK_FRAME, ROW("worker", "done", "", "9"));
+  run(100);
+  fake_event(GADGET_LINK_FRAME, ROW("worker", "working", "", "10"));
+  run(GADGET_HOLD_MS);
+  release(GADGET_IN_BACK);
+  CHECK(fake.sent_count == 0);
+  hold(GADGET_IN_BACK);
+  CHECK(fake.sent_count == 1 && strstr(last_sent(), "\"t\":\"stop\"") != NULL);
+}
+
 static void test_reconnect(void) {
   go_online();
   tap(GADGET_IN_OK);
@@ -335,6 +384,12 @@ static void test_unpairing(void) {
   fake_event(GADGET_LINK_FRAME, WELCOME);
   run(0);
   CHECK(app.model.conn == GADGET_CONN_ONLINE);
+
+  /* A new server address drops the link to the old one and dials the new one. */
+  int closes = fake.closes;
+  gadget_app_set_url(&app, "http://127.0.0.1:2");
+  run(0);
+  CHECK(fake.closes == closes + 1 && fake.connects == 3);
 }
 
 static void test_screen_power(void) {
@@ -437,6 +492,7 @@ int main(void) {
   test_pairing();
   test_never_blind();
   test_stop_and_summary();
+  test_hold_through_updates();
   test_reconnect();
   test_unpairing();
   test_screen_power();

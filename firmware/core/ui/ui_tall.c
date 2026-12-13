@@ -5,9 +5,9 @@
 #define ROW_GAP 2
 #define BAR_W 5
 
-static const lv_font_t *const font_title = &lv_font_montserrat_14;
-static const lv_font_t *const font_small = &lv_font_montserrat_12;
-static const lv_font_t *const font_heading = &lv_font_montserrat_16;
+static const lv_font_t *const font_title = UI_FONT_14;
+static const lv_font_t *const font_small = UI_FONT_12;
+static const lv_font_t *const font_heading = UI_FONT_16;
 
 static void status_line(gadget_ui_t *ui, int32_t width) {
   char right[32];

@@ -46,6 +46,7 @@ typedef struct {
   bool shown;
   char shown_id[GADGET_THREAD_ID_SIZE];
   char shown_request[GADGET_REQUEST_KEY_SIZE];
+  uint8_t shown_phase;
   uint64_t shown_ms;
   int16_t scroll; /* detail body offset in steps */
   int16_t scroll_max;
@@ -82,9 +83,12 @@ typedef struct {
 
 /* Reads the stored URL and token; with both it starts connecting on the first tick. */
 void gadget_app_init(gadget_app_t *app, const gadget_hal_t *hal, const char *fw);
+/* A different URL is stored, and any link to the old one is dropped. */
 void gadget_app_set_url(gadget_app_t *app, const char *url);
 /* Trades a pairing code for a token over HTTP (blocking) and stores it. */
 bool gadget_app_pair(gadget_app_t *app, const char *code, const char *name);
+/* Forgets the token and everything the server said, as a revoked pairing does. */
+void gadget_app_unpair(gadget_app_t *app);
 void gadget_app_tick(gadget_app_t *app);
 
 /* The thread on the detail screen, or NULL. */

@@ -8,14 +8,16 @@ This tree is C, not part of the pnpm workspace, and builds with CMake alone.
 
 ## Layout
 
-| Path           | What it is                                                                                                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `core/`        | Portable C11: protocol, thread model, attention behaviors, app state machine. No OS, sockets, threads or heap; all state lives in one `gadget_app_t` (about 21 KB at 16 rows). |
-| `core/ui/`     | LVGL 9 screens, one builder per layout class (`tall`, `round`) over the same model. A board with no display links none of it.                                                  |
-| `core/tests/`  | CTest unit tests. They need neither LVGL nor SDL.                                                                                                                              |
-| `boards/`      | One declarative header per board.                                                                                                                                              |
-| `ports/host/`  | Desktop simulator: SDL2 window, keyboard and mouse, a small WebSocket and HTTP client over POSIX sockets.                                                                      |
-| `third_party/` | Vendored sources with their licenses. LVGL is not vendored: CMake fetches the pinned tag into the build directory.                                                             |
+| Path             | What it is                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core/`          | Portable C11: protocol, thread model, attention behaviors, app state machine. No OS, sockets, threads or heap; all state lives in one `gadget_app_t` (about 21 KB at 16 rows). |
+| `core/ui/`       | LVGL 9 screens, one builder per layout class (`tall`, `round`) over the same model. A board with no display links none of it.                                                  |
+| `core/tests/`    | CTest unit tests. They need neither LVGL nor SDL.                                                                                                                              |
+| `boards/`        | One declarative header per board.                                                                                                                                              |
+| `ports/host/`    | Desktop simulator: SDL2 window, keyboard and mouse, a small WebSocket and HTTP client over POSIX sockets.                                                                      |
+| `ports/esp-idf/` | One ESP-IDF project for every ESP board: Wi-Fi, WebSocket, NVS, `esp_lcd` with LVGL, GPIO buttons, a WS2812, and setup over the USB serial console.                            |
+| `tools/`         | Scripts that regenerate checked-in files, such as the fonts.                                                                                                                   |
+| `third_party/`   | Vendored sources with their licenses. LVGL is not vendored: CMake fetches the pinned tag into the build directory.                                                             |
 
 A port fills in `gadget_hal_t` (`core/include/gadget/hal.h`) with the capabilities its board has and leaves the rest `NULL`. It pushes logical input (`up`, `ok`, `approve`, ...) into the app's queue from as many sources as it likes, then calls `gadget_app_tick()` and, with a display, `gadget_ui_render()` in a loop.
 
@@ -66,6 +68,37 @@ firmware/ports/host/screenshots.sh firmware/build/ports/host/gadget-sim /tmp/gad
 
 `gadget-sim` with no arguments lists every flag and script step.
 
+## ESP boards
+
+`ports/esp-idf/` is one ESP-IDF v5.4 project. `-DGADGET_BOARD` picks the board and with it the chip, the drivers and the sdkconfig defaults; each board gets its own build directory.
+
+| Board                                | What it is                                                                                                                   | Controls                                                                                                                                                                          |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `waveshare-esp32-c6-lcd-147`         | Waveshare ESP32-C6-LCD-1.47 as it ships.                                                                                     | BOOT alone: tap for the next row or the next page of an ask (both wrap round), double tap to open a row and to go back, hold to approve or to stop. Declining is done in the app. |
+| `waveshare-esp32-c6-lcd-147-buttons` | The same with buttons to GND on GPIO3 (Up), GPIO4 (Down), GPIO5 (OK) and GPIO17 (Talk), BOOT as Back, and a motor on GPIO16. | The same five keys as `host-tall`.                                                                                                                                                |
+
+```sh
+. ~/esp/esp-idf/export.sh
+idf.py -C firmware/ports/esp-idf -B firmware/build/esp-c6 -DGADGET_BOARD=waveshare-esp32-c6-lcd-147 build
+idf.py -C firmware/ports/esp-idf -B firmware/build/esp-c6 -p /dev/cu.usbmodem101 flash monitor
+```
+
+CI builds every board and uploads each as one `gadget-<board>.bin`, flashed with `esptool.py write_flash 0x0 gadget-<board>.bin`.
+
+A gadget is set up over the same USB serial port `idf.py monitor` opens: one JSON object per line, each answered by one line of JSON starting `{"ok":`. What you type is not echoed, and the screen names the step still missing.
+
+```text
+{"cmd":"wifi","ssid":"My network","pass":"secret"}
+{"cmd":"server","url":"http://192.168.1.5:3773"}
+{"cmd":"pair","code":"ABCD2345"}
+{"cmd":"status"}
+{"cmd":"forget"}
+```
+
+The code comes from Settings -> Gadgets -> Add gadget and lasts five minutes. `status` reports the firmware, board, Wi-Fi state, address and signal, the server, whether it is paired, and free heap; it never shows the password or the token. `forget` drops the pairing, and `{"cmd":"forget","what":"all"}` also erases the network and the server, then restarts.
+
+Flash is laid out for 4 MB with two 1920 KB app slots (`partitions-4mb.csv`); updating over the air is not built yet. Light sleep while the screen is off is a switch under Gadget in `idf.py menuconfig`, off by default.
+
 ## Approving
 
 An approval is answered only from the detail screen, for the ask the screen has reported drawing (`gadget_app_ask_shown`), after it has been up for half a second and scrolled to its end, and only with a deliberate input: holding `ok`, or an `approve` key or touch button. The press that opened the screen or woke the display never counts. Nothing is answered on a timeout, a disconnect or a reboot, and a command with no `ack` is reported as not confirmed.
@@ -76,10 +109,23 @@ An approval is answered only from the detail screen, for the ask the screen has 
 2. In the port, include the board file and `gadget/board.h`, then `GADGET_BOARD_DEFINE(my_board);` to get a `gadget_board_t`. Feed raw control changes to `gadget_controls_button()` / `gadget_controls_turn()`; touch widgets send their own inputs.
 3. For a single-board build, compile the core with `-DGADGET_BOARD_FILE="my-board.h"` so code for absent capabilities is left out.
 
+4. For an ESP board, add `ports/esp-idf/boards/<board>.cmake` beside the others: the chip (`GADGET_IDF_TARGET`), the file in that directory that brings up its panel (`GADGET_BOARD_SUPPORT`), its sdkconfig fragments and any font sizes to leave out. Pins go in the board header as `GADGET_PIN_*`, and a button's control number is its GPIO. Add the board to the matrix in `.github/workflows/firmware.yml`.
+
 A display of a new shape needs a builder beside `core/ui/ui_tall.c` and `ui_round.c`; anything else reuses those two.
+
+## Fonts
+
+The screens draw with their own Montserrat Medium (`core/ui/fonts/`, 4 bpp, no kerning) instead of LVGL's ASCII-only one. It covers Basic Latin, Latin-1 and Latin Extended-A, which is Western and Central European, plus typographic dashes, quotes, the ellipsis, bullet, euro and arrows. A run of anything else (another script, emoji) is drawn as a single `·`, never as boxes.
+
+`firmware/tools/gen-fonts.sh` regenerates the files with a pinned `lv_font_conv`; edit the ranges there. It takes the bit depth and `--kerning` as arguments.
+
+The four sizes cost 15, 19, 23 and 33 KB of flash (12, 14, 16 and 20 px). `tall` uses 12, 14 and 16; `round` uses 16 and 20 from 400 px across, else 12 and 14. Leave a size out with `-DGADGET_FONT_20=0` when compiling the screens, or `-DGADGET_FONT_OMIT="20"` in this CMake build; text of that size falls back to the nearest one built, and 14 is always built. Point `LV_FONT_DEFAULT` at `gadget_font_14` as `ports/host/lv_conf.h` does and none of LVGL's fonts is linked.
+
+A board with flash to spare can add one more font for other scripts with `-DGADGET_FONT_FALLBACK=<lv_font_t name>`: every size looks there for the glyphs it lacks. None ships. For scale, about 3,000 common CJK characters at 16 px take roughly 400 KB at 4 bpp or 200 KB at 2 bpp.
 
 ## Known limits
 
-- The built-in fonts cover ASCII. Common punctuation is swapped for its plain form; other characters draw as boxes.
+- The ESP port has been built and never flashed. On the Waveshare C6 the panel's column offset, colour inversion and colour order are inferred; all three are one-line settings in its board file.
+- Text outside the fonts' coverage (Greek, Cyrillic, CJK, emoji) shows as `·`. Accents written as separate combining marks are dropped rather than composed.
 - The simulator's WebSocket client does not verify `Sec-WebSocket-Accept` and has no TLS.
 - Audio in and out are declared in the HAL and not implemented.

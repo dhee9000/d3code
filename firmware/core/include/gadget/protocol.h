@@ -82,6 +82,15 @@ typedef enum {
   GADGET_CMD_SUMMARIZE
 } gadget_command_t;
 
+/* The string values of `keys` in a JSON object, decoded in place; NULL for a key that is absent
+   or not a string. False when `json` is not an object. */
+bool gadget_decode_strings(char *json, size_t len, const char *const *keys, const char **values,
+                           int count);
+
+/* Writes `text` as a quoted JSON string, terminated. Returns its length, or 0 when it does not
+   fit. */
+size_t gadget_encode_string(char *out, size_t cap, const char *text);
+
 /* Encoders write a terminated JSON object and return its length, or 0 when it does not fit. */
 size_t gadget_encode_hello(char *out, size_t cap, const char *fw, const char *board,
                            const gadget_caps_t *caps);

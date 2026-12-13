@@ -17,9 +17,9 @@ static round_t measure(gadget_ui_t *ui) {
   int32_t h = lv_obj_get_height(ui->root);
   round_t r = {.d = w < h ? w : h};
   bool large = r.d >= 400;
-  r.title = large ? &lv_font_montserrat_20 : &lv_font_montserrat_14;
-  r.text = large ? &lv_font_montserrat_20 : &lv_font_montserrat_14;
-  r.small = large ? &lv_font_montserrat_16 : &lv_font_montserrat_12;
+  r.title = large ? UI_FONT_20 : UI_FONT_14;
+  r.text = large ? UI_FONT_20 : UI_FONT_14;
+  r.small = large ? UI_FONT_16 : UI_FONT_12;
   r.rows = large ? 4 : 3;
   r.bar = large ? 7 : 4;
   return r;
