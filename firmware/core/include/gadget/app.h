@@ -73,6 +73,8 @@ typedef struct {
   uint64_t interact_until_ms;
   uint64_t last_activity_ms; /* input or fresh attention, for the screen's power */
   uint8_t screen_power;
+  bool screen_off; /* the owner turned it off (GADGET_IN_SLEEP); input or fresh attention undoes it
+                    */
 
   int reported_battery;
   int reported_charging;
@@ -98,6 +100,8 @@ gadget_row_t *gadget_app_detail_row(gadget_app_t *app);
    GADGET_ANSWER_ARM_MS and scrolled to its end. A board with no screen never calls it. */
 void gadget_app_ask_shown(gadget_app_t *app, const gadget_row_t *row, int scroll_max);
 void gadget_app_set_scroll(gadget_app_t *app, int scroll);
+/* The owner is using the screen in a way that sends no input: dragging the text, say. */
+void gadget_app_active(gadget_app_t *app);
 /* Opens a thread the way a touch on its row does. */
 void gadget_app_open(gadget_app_t *app, int position);
 /* What the controls do right now, as one or two short lines. */

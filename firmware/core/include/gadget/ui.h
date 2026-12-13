@@ -13,6 +13,8 @@ typedef struct {
   int32_t scroll_step;
   uint32_t revision;
   bool drawn;
+  uint32_t hold_start; /* a touch button being held, in LVGL ticks */
+  bool hold_done;
 } gadget_ui_t;
 
 /* Call after lv_init() and after the display is created. */

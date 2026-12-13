@@ -32,7 +32,9 @@ typedef struct {
 extern host_state_t host;
 
 extern const gadget_board_t host_board_tall;
+extern const gadget_board_t host_board_tall_touch;
 extern const gadget_board_t host_board_round;
+extern const gadget_board_t host_board_round_240;
 
 uint64_t host_now_ms(void);
 uint32_t host_random(void);
@@ -45,6 +47,7 @@ extern const gadget_storage_hal_t host_storage;
 extern const gadget_display_hal_t host_display;
 extern const gadget_led_hal_t host_led;
 extern const gadget_haptic_hal_t host_haptic;
+extern const gadget_buzzer_hal_t host_buzzer;
 extern const gadget_audio_out_hal_t host_audio_out;
 extern const gadget_power_hal_t host_power;
 
@@ -59,6 +62,8 @@ bool demo_command(const char *verb);
 bool screen_open(const gadget_board_t *board, bool headless);
 /* Handles window events. False once the window is closed. */
 bool screen_pump(gadget_controls_t *controls, gadget_input_queue_t *queue);
+/* A finger for the script, where the window has the mouse. */
+void screen_touch(int x, int y, bool down);
 void screen_present(void);
 bool screen_save_bmp(const char *path);
 void screen_close(void);

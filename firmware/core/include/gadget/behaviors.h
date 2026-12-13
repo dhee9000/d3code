@@ -32,9 +32,10 @@ typedef struct {
 typedef struct {
   uint8_t r, g, b;
   gadget_pattern_t led;
-  gadget_pattern_t haptic; /* played once when a thread enters the state */
+  gadget_pattern_t haptic; /* played once when a thread enters the state, by motor and buzzer */
   uint32_t remind_ms;      /* replays the haptic this often until the thread is seen; 0 never */
   gadget_earcon_t earcon;
+  uint16_t tone_hz; /* the buzzer's pitch for the haptic pattern */
 } gadget_cue_t;
 
 extern const gadget_cue_t gadget_cues[GADGET_ATTN_COUNT];
@@ -55,12 +56,13 @@ typedef struct {
   const gadget_pattern_t *haptic;
   uint64_t haptic_start_ms;
   uint8_t haptic_level;
+  uint16_t tone_hz, tone_now_hz;
   uint64_t reminded_ms;
 } gadget_behaviors_t;
 
 void gadget_behaviors_init(gadget_behaviors_t *behaviors);
-/* Drives the LED, motor and earcons. True when something new wants the owner, which is a reason
-   to wake the screen. */
+/* Drives the LED, motor, buzzer and earcons. True when something new wants the owner, which is a
+   reason to wake the screen. */
 bool gadget_behaviors_tick(gadget_behaviors_t *behaviors, gadget_model_t *model,
                            const gadget_hal_t *hal, uint64_t now_ms);
 

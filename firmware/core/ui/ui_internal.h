@@ -55,8 +55,20 @@ void ui_fill_body(gadget_ui_t *ui, lv_obj_t *body, gadget_row_t *row, const lv_f
 /* Records the body for scrolling and tells the app the ask is up. Call last in a detail builder. */
 void ui_finish_detail(gadget_ui_t *ui, lv_obj_t *body, gadget_row_t *row);
 void ui_on_row_click(gadget_ui_t *ui, lv_obj_t *row_box, int position);
-lv_obj_t *ui_button(gadget_ui_t *ui, lv_obj_t *parent, const char *text, lv_color_t color,
-                    const lv_font_t *font, gadget_input_t input);
 void ui_click_sends(gadget_ui_t *ui, lv_obj_t *target, gadget_input_t input);
+/* On a touch board, a finger held on `target` holds Back, which is how quiet mode is switched. */
+void ui_hold_is_back(gadget_ui_t *ui, lv_obj_t *target);
+
+typedef struct {
+  const char *text;
+  lv_color_t color;
+  gadget_input_t input;
+  bool hold; /* answers only after a finger has stayed on it for GADGET_HOLD_MS */
+} ui_action_t;
+
+/* The touch buttons for `row` as things stand, left to right. Returns how many, at most two. */
+int ui_actions(const gadget_ui_t *ui, const gadget_row_t *row, ui_action_t out[2]);
+lv_obj_t *ui_button(gadget_ui_t *ui, lv_obj_t *parent, const ui_action_t *action,
+                    const lv_font_t *font);
 
 #endif

@@ -414,7 +414,24 @@ static void test_screen_power(void) {
   run(100);
   CHECK(!fake.asleep);
 
+  /* A power key darkens the screen even on USB. The next press only wakes it, and so does a
+     thread that starts to need the owner. */
   fake.external = true;
+  tap(GADGET_IN_SLEEP);
+  CHECK(fake.asleep);
+  run(1000);
+  CHECK(fake.asleep);
+  tap(GADGET_IN_OK);
+  CHECK(!fake.asleep && fake.brightness == 100 && app.view == GADGET_VIEW_BOARD);
+  tap(GADGET_IN_SLEEP);
+  CHECK(fake.asleep);
+  tap(GADGET_IN_SLEEP);
+  CHECK(!fake.asleep);
+  tap(GADGET_IN_SLEEP);
+  fake_event(GADGET_LINK_FRAME, ASKED("req-10"));
+  run(100);
+  CHECK(!fake.asleep);
+
   run(GADGET_EXTERNAL_DIM_MS + 100);
   CHECK(!fake.asleep && fake.brightness == GADGET_DIM_PERCENT);
   tap(GADGET_IN_DOWN);

@@ -219,6 +219,7 @@ static void on_body_scrolled(lv_event_t *event) {
   if (steps >= app->scroll_max) steps = app->scroll_max - 1;
   if (lv_obj_get_scroll_bottom(ui->body) <= 0) steps = app->scroll_max;
   app->scroll = (int16_t)(steps > 0 ? steps : 0);
+  gadget_app_active(app);
 }
 
 void ui_finish_detail(gadget_ui_t *ui, lv_obj_t *body, gadget_row_t *row) {
@@ -261,15 +262,91 @@ void ui_click_sends(gadget_ui_t *ui, lv_obj_t *target, gadget_input_t input) {
   lv_obj_add_event_cb(target, on_input_clicked, LV_EVENT_CLICKED, ui);
 }
 
-lv_obj_t *ui_button(gadget_ui_t *ui, lv_obj_t *parent, const char *text, lv_color_t color,
-                    const lv_font_t *font, gadget_input_t input) {
+static void on_back_held(lv_event_t *event) {
+  gadget_ui_t *ui = lv_event_get_user_data(event);
+  lv_obj_t *target = lv_event_get_current_target(event);
+  lv_event_code_t code = lv_event_get_code(event);
+  /* A redraw can take the label away under the finger; the key must still come up. */
+  if (code == LV_EVENT_DELETE && !lv_obj_has_state(target, LV_STATE_PRESSED)) return;
+  gadget_input_push(&ui->app->inputs, GADGET_IN_BACK,
+                    code == LV_EVENT_PRESSED ? GADGET_EDGE_PRESS : GADGET_EDGE_RELEASE);
+}
+
+void ui_hold_is_back(gadget_ui_t *ui, lv_obj_t *target) {
+  if (!ui->app->hal.board->touch) return;
+  lv_obj_add_flag(target, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_ext_click_area(target, 8);
+  lv_obj_add_event_cb(target, on_back_held, LV_EVENT_PRESSED, ui);
+  lv_obj_add_event_cb(target, on_back_held, LV_EVENT_RELEASED, ui);
+  lv_obj_add_event_cb(target, on_back_held, LV_EVENT_PRESS_LOST, ui);
+  lv_obj_add_event_cb(target, on_back_held, LV_EVENT_DELETE, ui);
+}
+
+int ui_actions(const gadget_ui_t *ui, const gadget_row_t *row, ui_action_t out[2]) {
+  const gadget_model_t *model = &ui->app->model;
+  int count = 0;
+  if (row->phase == GADGET_PHASE_APPROVAL && model->can_respond) {
+    out[count++] = (ui_action_t){"Decline", UI_BAD, GADGET_IN_DECLINE, true};
+    out[count++] = (ui_action_t){"Approve", UI_GOOD, GADGET_IN_APPROVE, true};
+    return count;
+  }
+  if (row->phase == GADGET_PHASE_WORKING && model->can_stop) {
+    out[count++] = (ui_action_t){"Stop", UI_BAD, GADGET_IN_STOP, false};
+  }
+  out[count++] = (ui_action_t){"Summary", UI_TEXT, GADGET_IN_TALK, false};
+  return count;
+}
+
+/* An answer by touch takes a finger kept on the button, as a key takes a hold. The button fills
+   with its colour meanwhile; let go early and it says what it wanted. */
+static void on_button_held(lv_event_t *event) {
+  gadget_ui_t *ui = lv_event_get_user_data(event);
+  lv_obj_t *button = lv_event_get_current_target(event);
+  lv_event_code_t code = lv_event_get_code(event);
+  if (code == LV_EVENT_PRESSED) {
+    ui->hold_start = lv_tick_get();
+    ui->hold_done = false;
+  } else if (code == LV_EVENT_RELEASED) {
+    if (!ui->hold_done) lv_label_set_text(lv_obj_get_child(button, 0), "Hold");
+  } else if (!ui->hold_done && lv_tick_elaps(ui->hold_start) >= GADGET_HOLD_MS) {
+    ui->hold_done = true;
+    gadget_input_click(&ui->app->inputs, (gadget_input_t)(intptr_t)lv_obj_get_user_data(button));
+  }
+}
+
+lv_obj_t *ui_button(gadget_ui_t *ui, lv_obj_t *parent, const ui_action_t *action,
+                    const lv_font_t *font) {
+  static const lv_style_prop_t filled[] = {LV_STYLE_BG_COLOR, LV_STYLE_PROP_INV};
+  static lv_style_transition_dsc_t fill, drain;
   lv_obj_t *button = ui_box(parent, 0, 0, 10, 10, UI_ROW_SELECTED);
   lv_obj_set_style_radius(button, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_border_color(button, color, 0);
+  lv_obj_set_style_border_color(button, action->color, 0);
   lv_obj_set_style_border_width(button, 2, 0);
-  lv_obj_center(ui_label(button, font, color, text));
-  ui_click_sends(ui, button, input);
+  lv_obj_center(ui_label(button, font, action->color, action->text));
+  if (!action->hold) {
+    ui_click_sends(ui, button, action->input);
+    return button;
+  }
+  lv_style_transition_dsc_init(&fill, filled, lv_anim_path_linear, GADGET_HOLD_MS, 0, NULL);
+  lv_style_transition_dsc_init(&drain, filled, lv_anim_path_linear, 150, 0, NULL);
+  lv_obj_set_style_transition(button, &drain, 0);
+  lv_obj_set_style_transition(button, &fill, LV_STATE_PRESSED);
+  lv_obj_set_style_bg_color(button, lv_color_mix(action->color, UI_BLACK, LV_OPA_50),
+                            LV_STATE_PRESSED);
+  lv_obj_set_user_data(button, (void *)(intptr_t)action->input);
+  lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(button, on_button_held, LV_EVENT_PRESSED, ui);
+  lv_obj_add_event_cb(button, on_button_held, LV_EVENT_PRESSING, ui);
+  lv_obj_add_event_cb(button, on_button_held, LV_EVENT_RELEASED, ui);
   return button;
+}
+
+/* A swipe to the right goes back, as the Back key does. */
+static void on_gesture(lv_event_t *event) {
+  gadget_ui_t *ui = lv_event_get_user_data(event);
+  if (lv_indev_get_gesture_dir(lv_indev_active()) != LV_DIR_RIGHT) return;
+  lv_indev_wait_release(lv_indev_active());
+  gadget_input_click(&ui->app->inputs, GADGET_IN_BACK);
 }
 
 void gadget_ui_init(gadget_ui_t *ui, gadget_app_t *app) {
@@ -279,6 +356,7 @@ void gadget_ui_init(gadget_ui_t *ui, gadget_app_t *app) {
   lv_obj_set_style_bg_color(screen, UI_BLACK, 0);
   lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
   lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
+  if (app->hal.board->touch) lv_obj_add_event_cb(screen, on_gesture, LV_EVENT_GESTURE, ui);
 }
 
 void gadget_ui_render(gadget_ui_t *ui) {

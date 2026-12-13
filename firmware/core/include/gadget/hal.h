@@ -15,12 +15,18 @@
 #define GADGET_HAS_HAPTIC GADGET_BOARD_HAPTIC
 #define GADGET_HAS_SPEAKER GADGET_BOARD_SPEAKER
 #define GADGET_HAS_BATTERY GADGET_BOARD_BATTERY
+#ifdef GADGET_BOARD_BUZZER
+#define GADGET_HAS_BUZZER GADGET_BOARD_BUZZER
+#else
+#define GADGET_HAS_BUZZER 0
+#endif
 #else
 #define GADGET_HAS_DISPLAY 1
 #define GADGET_HAS_LED 1
 #define GADGET_HAS_HAPTIC 1
 #define GADGET_HAS_SPEAKER 1
 #define GADGET_HAS_BATTERY 1
+#define GADGET_HAS_BUZZER 1
 #endif
 
 /* ---- Logical input ---- */
@@ -36,6 +42,7 @@ typedef enum {
   GADGET_IN_APPROVE,
   GADGET_IN_DECLINE,
   GADGET_IN_STOP,
+  GADGET_IN_SLEEP, /* turns the screen off; any input turns it back on */
   GADGET_IN_COUNT
 } gadget_input_t;
 
@@ -95,7 +102,7 @@ typedef struct {
   uint16_t width, height;
   bool round, color, touch;
   uint8_t rows;
-  bool led, haptic, mic, speaker, battery;
+  bool led, haptic, buzzer, mic, speaker, battery;
   uint16_t inputs; /* bit per gadget_input_t the owner can produce */
   const gadget_control_map_t *controls;
   uint8_t control_count;
@@ -162,6 +169,12 @@ typedef struct {
   void (*set)(void *ctx, uint8_t strength); /* 0 stops the motor */
 } gadget_haptic_hal_t;
 
+/* A piezo with no PCM behind it. It sounds the pulses the motor would buzz. */
+typedef struct {
+  void *ctx;
+  void (*tone)(void *ctx, uint16_t frequency_hz); /* 0 is silence */
+} gadget_buzzer_hal_t;
+
 typedef enum {
   GADGET_EARCON_NONE,
   GADGET_EARCON_APPROVAL,
@@ -201,6 +214,7 @@ typedef struct {
   const gadget_display_hal_t *display;
   const gadget_led_hal_t *led;
   const gadget_haptic_hal_t *haptic;
+  const gadget_buzzer_hal_t *buzzer;
   const gadget_audio_out_hal_t *audio_out;
   const gadget_audio_in_hal_t *audio_in;
   const gadget_power_hal_t *power;

@@ -1,4 +1,4 @@
 set(GADGET_IDF_TARGET esp32c6)
 set(GADGET_SDKCONFIG sdkconfig.flash-4mb)
-set(GADGET_BOARD_SUPPORT st7789_spi.c)
+set(GADGET_PANEL st7789)
 set(GADGET_FONT_OMIT 20)

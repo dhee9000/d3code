@@ -63,6 +63,11 @@ bool screen_open(const gadget_board_t *board, bool headless) {
   lv_display_set_buffers(display, screen.frame, NULL, (uint32_t)(pixels * sizeof(uint16_t)),
                          LV_DISPLAY_RENDER_MODE_DIRECT);
   lv_display_set_flush_cb(display, flush);
+  if (board->touch) {
+    lv_indev_t *pointer = lv_indev_create();
+    lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(pointer, read_pointer);
+  }
   if (headless) return true;
 
   if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -80,12 +85,13 @@ bool screen_open(const gadget_board_t *board, bool headless) {
     fprintf(stderr, "SDL: %s\n", SDL_GetError());
     return false;
   }
-  if (board->touch) {
-    lv_indev_t *pointer = lv_indev_create();
-    lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(pointer, read_pointer);
-  }
   return true;
+}
+
+void screen_touch(int x, int y, bool down) {
+  screen.mouse_x = x;
+  screen.mouse_y = y;
+  screen.mouse_down = down;
 }
 
 static int key_of(SDL_Keycode key) {

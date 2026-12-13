@@ -22,7 +22,9 @@ pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 add_executable(gadget-sim
   main.c
   board_round.c
+  board_round_240.c
   board_tall.c
+  board_tall_touch.c
   demo.c
   hal.c
   net.c

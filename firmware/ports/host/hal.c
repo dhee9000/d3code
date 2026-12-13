@@ -179,6 +179,17 @@ static void haptic_set(void *ctx, uint8_t strength) {
 
 const gadget_haptic_hal_t host_haptic = {NULL, haptic_set};
 
+static void buzzer_tone(void *ctx, uint16_t frequency_hz) {
+  (void)ctx;
+  if (frequency_hz > 0) {
+    host_log("buzzer: %u Hz", (unsigned)frequency_hz);
+  } else {
+    host_log("buzzer: off");
+  }
+}
+
+const gadget_buzzer_hal_t host_buzzer = {NULL, buzzer_tone};
+
 static void audio_earcon(void *ctx, gadget_earcon_t earcon) {
   static const char *const names[] = {"none", "approval", "input", "done", "failed"};
   (void)ctx;

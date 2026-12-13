@@ -2,8 +2,10 @@
 
 #include <stddef.h>
 
-#define PATTERN(steps, repeat) {steps, (uint8_t)(sizeof(steps) / sizeof(steps[0])), repeat}
-#define NO_PATTERN {NULL, 0, false}
+#define PATTERN(steps, repeat) \
+  { steps, (uint8_t)(sizeof(steps) / sizeof(steps[0])), repeat }
+#define NO_PATTERN \
+  { NULL, 0, false }
 
 static const gadget_step_t led_approval[] = {
     {150, 255, 255}, {150, 0, 0}, {150, 255, 255}, {4550, 0, 0}};
@@ -21,23 +23,23 @@ static const gadget_step_t buzz_tick[] = {{40, 255, 255}};
 static const gadget_step_t buzz_triple[] = {
     {80, 255, 255}, {80, 0, 0}, {80, 255, 255}, {80, 0, 0}, {80, 255, 255}};
 
-/* colour, LED pattern, haptic on entry, haptic reminder, earcon */
+/* colour, LED pattern, haptic on entry, haptic reminder, earcon, buzzer pitch */
 const gadget_cue_t gadget_cues[GADGET_ATTN_COUNT] = {
-    [GADGET_ATTN_NONE] = {0, 0, 0, NO_PATTERN, NO_PATTERN, 0, GADGET_EARCON_NONE},
+    [GADGET_ATTN_NONE] = {0, 0, 0, NO_PATTERN, NO_PATTERN, 0, GADGET_EARCON_NONE, 0},
     [GADGET_ATTN_WORKING] = {0, 80, 255, PATTERN(led_working, true), NO_PATTERN, 0,
-                             GADGET_EARCON_NONE},
+                             GADGET_EARCON_NONE, 0},
     [GADGET_ATTN_DONE] = {0, 255, 60, PATTERN(led_done, false), PATTERN(buzz_tick, false), 0,
-                          GADGET_EARCON_DONE},
+                          GADGET_EARCON_DONE, 2637},
     [GADGET_ATTN_FAILED] = {255, 0, 0, PATTERN(led_failed, true), PATTERN(buzz_triple, false), 0,
-                            GADGET_EARCON_FAILED},
+                            GADGET_EARCON_FAILED, 1047},
     [GADGET_ATTN_INPUT] = {150, 60, 255, PATTERN(led_input, true), PATTERN(buzz_long, false), 0,
-                           GADGET_EARCON_INPUT},
+                           GADGET_EARCON_INPUT, 1760},
     [GADGET_ATTN_APPROVAL] = {255, 150, 0, PATTERN(led_approval, true), PATTERN(buzz_double, false),
-                              60000, GADGET_EARCON_APPROVAL},
+                              60000, GADGET_EARCON_APPROVAL, 2093},
     [GADGET_ATTN_OFFLINE] = {255, 0, 0, PATTERN(led_offline, true), NO_PATTERN, 0,
-                             GADGET_EARCON_NONE},
+                             GADGET_EARCON_NONE, 0},
     [GADGET_ATTN_UNPAIRED] = {255, 255, 255, PATTERN(led_unpaired, true), NO_PATTERN, 0,
-                              GADGET_EARCON_NONE},
+                              GADGET_EARCON_NONE, 0},
 };
 
 uint8_t gadget_pattern_level(const gadget_pattern_t *pattern, uint64_t elapsed_ms, bool *finished) {
@@ -118,10 +120,11 @@ static void start_haptic(gadget_behaviors_t *behaviors, const gadget_model_t *mo
   const gadget_cue_t *cue = &gadget_cues[kind];
   behaviors->reminded_ms = now_ms;
   if (model->quiet) return;
-#if GADGET_HAS_HAPTIC
-  if (hal->haptic != NULL && cue->haptic.count > 0) {
+#if GADGET_HAS_HAPTIC || GADGET_HAS_BUZZER
+  if ((hal->haptic != NULL || hal->buzzer != NULL) && cue->haptic.count > 0) {
     behaviors->haptic = &cue->haptic;
     behaviors->haptic_start_ms = now_ms;
+    behaviors->tone_hz = cue->tone_hz;
   }
 #endif
 #if GADGET_HAS_SPEAKER
@@ -178,22 +181,28 @@ bool gadget_behaviors_tick(gadget_behaviors_t *behaviors, gadget_model_t *model,
   }
 #endif
 
+#if GADGET_HAS_HAPTIC || GADGET_HAS_BUZZER
+  uint8_t level = 0;
+  if (behaviors->haptic != NULL) {
+    bool finished = false;
+    level = gadget_pattern_level(behaviors->haptic, now_ms - behaviors->haptic_start_ms, &finished);
+    if (finished || model->quiet) {
+      behaviors->haptic = NULL;
+      level = 0;
+    }
+  }
+#endif
 #if GADGET_HAS_HAPTIC
-  if (hal->haptic != NULL) {
-    uint8_t level = 0;
-    if (behaviors->haptic != NULL) {
-      bool finished = false;
-      level =
-          gadget_pattern_level(behaviors->haptic, now_ms - behaviors->haptic_start_ms, &finished);
-      if (finished || model->quiet) {
-        behaviors->haptic = NULL;
-        level = 0;
-      }
-    }
-    if (level != behaviors->haptic_level) {
-      behaviors->haptic_level = level;
-      hal->haptic->set(hal->haptic->ctx, level);
-    }
+  if (hal->haptic != NULL && level != behaviors->haptic_level) {
+    behaviors->haptic_level = level;
+    hal->haptic->set(hal->haptic->ctx, level);
+  }
+#endif
+#if GADGET_HAS_BUZZER
+  uint16_t tone = level > 0 ? behaviors->tone_hz : 0;
+  if (hal->buzzer != NULL && tone != behaviors->tone_now_hz) {
+    behaviors->tone_now_hz = tone;
+    hal->buzzer->tone(hal->buzzer->ctx, tone);
   }
 #endif
   return wake;

@@ -20,6 +20,10 @@
 #define GADGET_BOARD_LAYOUT NONE
 #endif
 
+#ifndef GADGET_BOARD_BUZZER
+#define GADGET_BOARD_BUZZER 0
+#endif
+
 #define GADGET_BOARD_CONTROL_ROW_(control, kind, input, label) \
   {(uint8_t)(control), GADGET_CONTROL_##kind, GADGET_IN_##input, label},
 #define GADGET_BOARD_CONTROL_BIT_(control, kind, input, label) | GADGET_INPUT_BIT(GADGET_IN_##input)
@@ -47,6 +51,7 @@
       .rows = GADGET_BOARD_ROWS,                                                                 \
       .led = GADGET_BOARD_LED,                                                                   \
       .haptic = GADGET_BOARD_HAPTIC,                                                             \
+      .buzzer = GADGET_BOARD_BUZZER,                                                             \
       .mic = GADGET_BOARD_MIC,                                                                   \
       .speaker = GADGET_BOARD_SPEAKER,                                                           \
       .battery = GADGET_BOARD_BATTERY,                                                           \

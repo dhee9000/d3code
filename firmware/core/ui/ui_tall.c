@@ -4,6 +4,8 @@
 #define ROW_H 57
 #define ROW_GAP 2
 #define BAR_W 5
+#define BUTTON_H 34
+#define BUTTON_GAP 6
 
 static const lv_font_t *const font_title = UI_FONT_14;
 static const lv_font_t *const font_small = UI_FONT_12;
@@ -13,6 +15,7 @@ static void status_line(gadget_ui_t *ui, int32_t width) {
   char right[32];
   lv_obj_t *left = ui_label(ui->root, font_small, ui_conn_color(ui), ui_conn_label(ui));
   lv_obj_set_pos(left, 6, 4);
+  ui_hold_is_back(ui, left);
   ui_status_right(ui, right, sizeof(right));
   lv_obj_t *label = ui_label(ui->root, font_small, UI_TEXT_DIM, right);
   lv_obj_align(label, LV_ALIGN_TOP_RIGHT, -6, 4);
@@ -68,6 +71,7 @@ static void detail(gadget_ui_t *ui, gadget_row_t *row) {
   int32_t width = lv_obj_get_width(ui->root);
   char footer[GADGET_NOTE_SIZE];
   lv_color_t color = ui_phase_color(ui, row);
+  bool touch = ui->app->hal.board->touch;
   lv_obj_set_flex_flow(ui->root, LV_FLEX_FLOW_COLUMN);
 
   if (!ui_online(ui)) {
@@ -79,7 +83,14 @@ static void detail(gadget_ui_t *ui, gadget_row_t *row) {
   }
 
   lv_obj_t *head = section(ui->root, width);
-  ui_label(head, font_small, color, ui_phase_label(row->phase));
+  if (touch) {
+    lv_snprintf(footer, sizeof(footer), LV_SYMBOL_LEFT "  %s", ui_phase_label(row->phase));
+    lv_obj_t *back = ui_label(head, font_small, color, footer);
+    lv_obj_set_ext_click_area(back, 10);
+    ui_click_sends(ui, back, GADGET_IN_BACK);
+  } else {
+    ui_label(head, font_small, color, ui_phase_label(row->phase));
+  }
   ui_label_lines(head, font_heading, UI_TEXT, row->title, width - 16, 3);
   ui_label_lines(head, font_small, UI_TEXT_DIM, row->project, width - 16, 1);
 
@@ -91,7 +102,19 @@ static void detail(gadget_ui_t *ui, gadget_row_t *row) {
   ui_fill_body(ui, body, row, font_title, font_small, width - 22);
 
   lv_color_t footer_color = ui_footer(ui, footer, sizeof(footer));
-  if (footer[0] != '\0') {
+  if (ui_touch_actions(ui, row)) {
+    ui_action_t actions[2];
+    int count = ui_actions(ui, row, actions);
+    lv_obj_t *foot = section(ui->root, width);
+    lv_obj_set_flex_flow(foot, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(foot, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(foot, BUTTON_GAP, 0);
+    lv_obj_set_style_bg_color(foot, UI_ROW, 0);
+    for (int i = 0; i < count; i++) {
+      lv_obj_set_size(ui_button(ui, foot, &actions[i], font_small), (width - 16 - BUTTON_GAP) / 2,
+                      BUTTON_H);
+    }
+  } else if (footer[0] != '\0') {
     lv_obj_t *foot = section(ui->root, width);
     lv_obj_set_style_bg_color(foot, UI_ROW, 0);
     lv_obj_set_width(ui_label(foot, font_small, footer_color, footer), width - 16);

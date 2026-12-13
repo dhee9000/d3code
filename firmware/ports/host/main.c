@@ -13,10 +13,14 @@
 #define FIRMWARE_VERSION "0.1.0"
 #define TICK_MS 10
 #define TAP_MS 60
+#define TOUCH_TAP_MS 100
 
 static gadget_app_t app;
 static gadget_ui_t ui;
 static gadget_controls_t controls;
+
+static const gadget_board_t *const boards[] = {&host_board_tall, &host_board_tall_touch,
+                                               &host_board_round, &host_board_round_240};
 
 static const struct {
   const char *name;
@@ -33,17 +37,19 @@ static struct {
   const char *next;
   uint64_t wait_until_ms;
   int held_key;
+  bool touching;
 } script = {.held_key = -1};
 
 static void usage(void) {
   fprintf(stderr,
-          "gadget-sim --board host-tall|host-round [--url http://HOST:PORT] [--pair CODE]\n"
+          "gadget-sim --board host-tall|host-tall-touch|host-round|host-round-240\n"
+          "           [--url http://HOST:PORT] [--pair CODE]\n"
           "           [--state FILE] [--demo] [--fixtures FILE] [--headless] [--battery]\n"
           "           [--script STEPS] [--screenshot OUT.bmp] [--exit-after MS]\n"
           "\n"
           "Script steps, comma separated: up down left right ok back talk approve decline stop\n"
-          "(a tap), hold:KEY, wait:MS, shot:FILE.bmp, power:battery|usb, and with --demo\n"
-          "demo:drop|restore|revoke|version.\n"
+          "(a tap), hold:KEY, touch:X:Y, touchhold:X:Y, wait:MS, shot:FILE.bmp,\n"
+          "power:battery|usb, and with --demo demo:drop|restore|revoke|version.\n"
           "Window keys: arrows, Enter ok (hold works), Backspace/Esc back, Space talk,\n"
           "A approve, D decline, S stop.\n");
 }
@@ -66,6 +72,12 @@ static void script_press(int key, uint64_t now, uint64_t hold_ms) {
 /* Runs script steps until one has to wait. False once the script is finished. */
 static bool script_step(uint64_t now) {
   if (now < script.wait_until_ms) return true;
+  if (script.touching) {
+    screen_touch(0, 0, false);
+    script.touching = false;
+    script.wait_until_ms = now + TOUCH_TAP_MS;
+    return true;
+  }
   if (script.held_key >= 0) {
     gadget_controls_button(&controls, &app.inputs, (uint8_t)script.held_key, false, now);
     script.held_key = -1;
@@ -82,6 +94,16 @@ static bool script_step(uint64_t now) {
       script_press(key, now, TAP_MS);
     } else if (strncmp(step, "hold:", 5) == 0 && script_key(step + 5, strlen(step + 5)) >= 0) {
       script_press(script_key(step + 5, strlen(step + 5)), now, GADGET_HOLD_MS + 150);
+    } else if (strncmp(step, "touch", 5) == 0 && strchr(step, ':') != NULL) {
+      int x = 0, y = 0;
+      bool hold = strncmp(step, "touchhold:", 10) == 0;
+      if (sscanf(strchr(step, ':'), ":%d:%d", &x, &y) != 2) {
+        fprintf(stderr, "unknown script step: %s\n", step);
+        continue;
+      }
+      screen_touch(x, y, true);
+      script.touching = true;
+      script.wait_until_ms = now + (hold ? GADGET_HOLD_MS + 150 : TOUCH_TAP_MS);
     } else if (strncmp(step, "wait:", 5) == 0) {
       script.wait_until_ms = now + strtoull(step + 5, NULL, 10);
     } else if (strncmp(step, "shot:", 5) == 0) {
@@ -123,9 +145,9 @@ int main(int argc, char **argv) {
       usage();
       return 2;
     } else if (strcmp(flag, "--board") == 0) {
-      board = strcmp(value, "host-tall") == 0    ? &host_board_tall
-              : strcmp(value, "host-round") == 0 ? &host_board_round
-                                                 : NULL;
+      for (size_t known = 0; known < sizeof(boards) / sizeof(boards[0]); known++) {
+        if (strcmp(value, boards[known]->name) == 0) board = boards[known];
+      }
       i++;
     } else if (strcmp(flag, "--url") == 0) {
       url = argv[++i];
@@ -180,6 +202,7 @@ int main(int argc, char **argv) {
       .display = &host_display,
       .led = board->led ? &host_led : NULL,
       .haptic = board->haptic ? &host_haptic : NULL,
+      .buzzer = board->buzzer ? &host_buzzer : NULL,
       .audio_out = board->speaker ? &host_audio_out : NULL,
       .power = board->battery ? &host_power : NULL,
   };

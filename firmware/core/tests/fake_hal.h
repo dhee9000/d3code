@@ -16,6 +16,7 @@ enum { KEY_UP, KEY_DOWN, KEY_OK, KEY_BACK, KEY_TALK };
 #define GADGET_BOARD_DISPLAY 1
 #define GADGET_BOARD_LED 1
 #define GADGET_BOARD_HAPTIC 1
+#define GADGET_BOARD_BUZZER 1
 #define GADGET_BOARD_MIC 0
 #define GADGET_BOARD_SPEAKER 1
 #define GADGET_BOARD_BATTERY 1
@@ -59,6 +60,8 @@ typedef struct {
   int led_sets;
   uint8_t haptic;
   int haptic_starts;
+  uint16_t tone;
+  int tone_starts;
   int earcons;
   int brightness;
   bool asleep;
@@ -164,6 +167,12 @@ static void fake_haptic(void *ctx, uint8_t strength) {
   fake.haptic = strength;
 }
 
+static void fake_tone(void *ctx, uint16_t frequency_hz) {
+  (void)ctx;
+  if (frequency_hz > 0 && fake.tone == 0) fake.tone_starts++;
+  fake.tone = frequency_hz;
+}
+
 static void fake_earcon(void *ctx, gadget_earcon_t earcon) {
   (void)ctx;
   (void)earcon;
@@ -202,6 +211,7 @@ static const gadget_transport_hal_t fake_transport = {NULL,      fake_connect, f
 static const gadget_display_hal_t fake_display = {NULL, fake_brightness, fake_sleep};
 static const gadget_led_hal_t fake_led_hal = {NULL, fake_led};
 static const gadget_haptic_hal_t fake_haptic_hal = {NULL, fake_haptic};
+static const gadget_buzzer_hal_t fake_buzzer_hal = {NULL, fake_tone};
 static const gadget_audio_out_hal_t fake_audio = {NULL, fake_earcon, NULL};
 static const gadget_power_hal_t fake_power = {NULL, fake_battery, fake_charging, fake_external};
 
@@ -218,6 +228,7 @@ static gadget_hal_t fake_hal(void) {
       .display = &fake_display,
       .led = &fake_led_hal,
       .haptic = &fake_haptic_hal,
+      .buzzer = &fake_buzzer_hal,
       .audio_out = &fake_audio,
       .power = &fake_power,
   };

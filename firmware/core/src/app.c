@@ -266,6 +266,11 @@ void gadget_app_set_scroll(gadget_app_t *app, int scroll) {
   app->model.revision++;
 }
 
+void gadget_app_active(gadget_app_t *app) {
+  app->last_activity_ms = now_of(app);
+  app->interact_until_ms = app->last_activity_ms + GADGET_INTERACTION_MS;
+}
+
 void gadget_app_open(gadget_app_t *app, int position) {
   gadget_model_select(&app->model, position);
   show_detail(app, gadget_model_selected_row(&app->model), now_of(app));
@@ -423,6 +428,7 @@ static void on_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge
     app->keys[input].since_ms = now;
     /* The press that wakes a dark screen does nothing else. */
     app->keys[input].ignore = app->screen_power == GADGET_SCREEN_OFF;
+    app->screen_off = input == GADGET_IN_SLEEP && !app->keys[input].ignore;
   } else if (edge == GADGET_EDGE_HOLD) {
     app->keys[input].held = true;
   } else {
@@ -462,6 +468,7 @@ static void power_tick(gadget_app_t *app, uint64_t now) {
   if (display == NULL) return;
   bool external = app->hal.power == NULL || app->hal.power->external(app->hal.power->ctx);
   gadget_screen_power_t power = gadget_power_policy(external, now - app->last_activity_ms);
+  if (app->screen_off) power = GADGET_SCREEN_OFF;
   if (power == app->screen_power) return;
   if (power == GADGET_SCREEN_OFF) {
     display->set_sleep(display->ctx, true);
@@ -576,6 +583,7 @@ void gadget_app_tick(gadget_app_t *app) {
 
   if (gadget_behaviors_tick(&app->behaviors, &app->model, &app->hal, now)) {
     app->last_activity_ms = now;
+    app->screen_off = false;
   }
   power_tick(app, now);
   report_status(app, now);

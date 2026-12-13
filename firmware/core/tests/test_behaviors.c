@@ -87,6 +87,8 @@ static void test_approval_cue(void) {
   /* Two amber pulses every five seconds, one double buzz, then a reminder each minute. */
   CHECK(run(0, 10000, &wakes) == 4);
   CHECK(fake.haptic_starts == 2 && fake.earcons == 1 && wakes == 1);
+  /* The buzzer sounds the same two pulses and is silent once they are over. */
+  CHECK(fake.tone_starts == 2 && fake.tone == 0);
   run(10000, 59990, &wakes);
   CHECK(fake.haptic_starts == 2);
   run(59990, 61000, &wakes);
@@ -104,16 +106,27 @@ static void test_quiet_and_absent(void) {
   model.quiet = true;
   add("a", GADGET_PHASE_APPROVAL, 0);
   CHECK(run(0, 5000, NULL) == 2);
-  CHECK(fake.haptic_starts == 0 && fake.earcons == 0);
+  CHECK(fake.haptic_starts == 0 && fake.earcons == 0 && fake.tone_starts == 0);
+
+  /* A buzzer needs no motor beside it, and quiet cuts a tone short. */
+  reset();
+  hal.haptic = NULL;
+  add("i", GADGET_PHASE_INPUT, 0);
+  run(0, 100, NULL);
+  CHECK(fake.tone == gadget_cues[GADGET_ATTN_INPUT].tone_hz && fake.haptic_starts == 0);
+  model.quiet = true;
+  run(100, 120, NULL);
+  CHECK(fake.tone == 0 && fake.tone_starts == 1);
 
   reset();
   hal.led = NULL;
   hal.haptic = NULL;
+  hal.buzzer = NULL;
   hal.audio_out = NULL;
   hal.power = NULL;
   add("f", GADGET_PHASE_FAILED, 0);
   CHECK(run(0, 5000, NULL) == 0);
-  CHECK(fake.led_sets == 0 && fake.haptic_starts == 0);
+  CHECK(fake.led_sets == 0 && fake.haptic_starts == 0 && fake.tone_starts == 0);
 }
 
 static void test_other_cues(void) {

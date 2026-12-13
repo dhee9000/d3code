@@ -1,3 +1,4 @@
+#include "driver/gpio.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -31,29 +32,71 @@ static void log_heap(esp_log_level_t level) {
                 (unsigned)esp_get_minimum_free_heap_size());
 }
 
+/* Pins that must hold a level from the first moment: a power latch, an amplifier's enable. */
+static void boot_pins(void) {
+#ifdef GADGET_BOOT_PINS
+#define BOOT_PIN(pin, level)      \
+  gpio_set_level((pin), (level)); \
+  gpio_set_direction((pin), GPIO_MODE_OUTPUT);
+  GADGET_BOOT_PINS(BOOT_PIN)
+#undef BOOT_PIN
+#endif
+}
+
 void app_main(void) {
+  boot_pins();
   storage_start();
   power_start();
+#ifdef GADGET_PIN_I2C_SDA
+  i2c_start();
+#endif
+#ifdef GADGET_EXPANDER_ADDR
+  expander_start();
+#endif
+#if GADGET_BOARD_BATTERY
+  board_power_start();
+#endif
   wifi_start();
   transport_start();
   display_start();
+#if GADGET_BOARD_DISPLAY_TOUCH
+  touch_start(&app.inputs);
+#endif
   led_start();
   haptic_start();
+#if GADGET_BOARD_BUZZER
+  buzzer_start();
+#endif
   buttons_start(&port_board);
+#ifdef GADGET_PIN_ENCODER_A
+  encoder_start(&port_board);
+#endif
 
   const gadget_hal_t hal = {
-      .board = &port_board,
-      .clock = &port_clock,
-      .storage = &port_storage,
-      .transport = &port_transport,
-      .display = &port_display,
+    .board = &port_board,
+    .clock = &port_clock,
+    .storage = &port_storage,
+    .transport = &port_transport,
+    .display = &port_display,
 #if GADGET_BOARD_LED
-      .led = &port_led,
+    .led = &port_led,
 #endif
 #if GADGET_BOARD_HAPTIC
-      .haptic = &port_haptic,
+    .haptic = &port_haptic,
 #endif
-      .sources = {&port_buttons},
+#if GADGET_BOARD_BUZZER
+    .buzzer = &port_buzzer,
+#endif
+#if GADGET_BOARD_BATTERY
+    .power = &port_power,
+#endif
+    .sources =
+        {
+            &port_buttons,
+#ifdef GADGET_PIN_ENCODER_A
+            &port_encoder,
+#endif
+        },
   };
   gadget_app_init(&app, &hal, esp_app_get_description()->version);
   gadget_ui_init(&ui, &app);
