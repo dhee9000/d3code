@@ -460,7 +460,7 @@ export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = [
   { button: 0, press: "request.accept" },
   { button: 1, press: "request.decline", hold: "thread.stop" },
   { button: 2, press: "composer.dictation" },
-  { button: 3, press: "thread.readStatus" },
+  { button: 3, press: "thread.readStatus", hold: "modelPicker.toggle" },
   { button: 4, press: "thread.previousAttention" },
   { button: 5, press: "thread.nextAttention" },
   { button: 8, press: "announce.toggle", hold: "companion.toggle" },

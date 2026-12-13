@@ -364,6 +364,7 @@ const layerThreadStatusSummaryProvided = ThreadStatusSummaryService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       layerThreadManagementProvided,
+      layerEventSink,
       ProjectStore.layer,
       TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),
     ),

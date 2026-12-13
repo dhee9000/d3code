@@ -3266,6 +3266,8 @@ export const layerWsRpc = (
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
         [WS_METHODS.serverThreadStatusSummary]: (input) =>
           threadStatusSummary.summarize(input.threadId),
+        [WS_METHODS.serverSubscribeThreadStatusSummary]: (input) =>
+          threadStatusSummary.watch(input.threadId),
         [WS_METHODS.botsList]: (_input) => Effect.map(botStore.list, (bots) => ({ bots })),
         [WS_METHODS.botsSave]: (input) => botStore.save(input),
         [WS_METHODS.botsDelete]: (input) => botStore.remove(input.id),

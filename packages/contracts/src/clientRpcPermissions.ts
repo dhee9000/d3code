@@ -60,6 +60,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.pullRequestsGenerateReviewGuide]: AuthOrchestrationOperateScope,
   // A status summary runs a model on this environment's providers, as a review guide does.
   [WS_METHODS.serverThreadStatusSummary]: AuthOrchestrationOperateScope,
+  [WS_METHODS.serverSubscribeThreadStatusSummary]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsSave]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsOpenChat]: AuthOrchestrationOperateScope,

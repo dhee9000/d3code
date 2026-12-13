@@ -1,15 +1,7 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { THREAD_STATUS_TEXT } from "@t3tools/client-runtime/state/thread-activity-announcement";
-import {
-  hasUnseenCompletion,
-  resolveThreadListStatus,
-  type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { GamepadBinding, KeybindingCommand } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ActivityIcon,
   CircleCheckIcon,
@@ -18,32 +10,23 @@ import {
   HandIcon,
   LayoutGridIcon,
   MaximizeIcon,
-  type LucideIcon,
   MicIcon,
   PencilLineIcon,
-  TriangleAlertIcon,
   Volume2Icon,
   XIcon,
 } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "@tanstack/react-router";
 
 import {
   setCompanionMode,
   setCompanionView,
   useCompanionView,
 } from "../../companion/companionMode";
+import { useThreadStatusLine } from "../../companion/threadStatusLine";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { getConnectedGamepadIds, subscribeGamepadConnections } from "../../gamepad/gamepadInput";
-import {
-  type GamepadProfile,
-  gamepadBindingKey,
-  gamepadBindingsFor,
-  gamepadProfileFor,
-} from "../../gamepad/gamepadProfiles";
-import { useClientSettings } from "../../hooks/useSettings";
 import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
-import type { MessageResolver } from "../../i18n/messages";
 import { getLastSpoken, subscribeLastSpoken } from "../../speech/speechOutput";
 import { useVoiceTranscriptionDestination } from "../../speech/useEnvironmentSpeechInput";
 import {
@@ -53,210 +36,17 @@ import {
 import { useDelegatedUnderParent, useProjects, useVisibleThreadShells } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "~/lib/utils";
-import { GamepadGlyph } from "./GamepadGlyph";
 import { Button } from "../ui/button";
-import { commandLabel } from "../settings/KeybindingsSettings.logic";
+import { boardRow, TONE_PLATE, TONE_RAIL, TONE_RANK, TONE_TEXT } from "./boardState";
+import { CompanionOverview } from "./CompanionOverview";
+import {
+  ControllerGuide,
+  type ControllerGuideHint,
+  ControllerHint,
+  useController,
+} from "./ControllerGuide";
 
-type BoardTone = "attention" | "working" | "done" | "failed" | "quiet";
-
-const MAX_OTHER_THREADS = 6;
-const MAX_OVERVIEW_THREADS = 12;
-
-const TONE_RANK: Readonly<Record<BoardTone, number>> = {
-  attention: 0,
-  failed: 1,
-  working: 2,
-  done: 3,
-  quiet: 4,
-};
-
-const TONE_TEXT: Readonly<Record<BoardTone, string>> = {
-  attention: "text-warning",
-  failed: "text-destructive",
-  working: "text-info",
-  done: "text-success",
-  quiet: "text-muted-foreground",
-};
-
-const TONE_PLATE: Readonly<Record<BoardTone, string>> = {
-  attention: "bg-warning/12 text-warning",
-  failed: "bg-destructive/12 text-destructive",
-  working: "bg-info/12 text-info",
-  done: "bg-success/12 text-success",
-  quiet: "bg-muted text-muted-foreground",
-};
-
-const TONE_RAIL: Readonly<Record<BoardTone, string>> = {
-  attention: "bg-warning",
-  failed: "bg-destructive",
-  working: "bg-info",
-  done: "bg-success",
-  quiet: "bg-border",
-};
-
-const TONE_ICON: Readonly<Record<BoardTone, LucideIcon>> = {
-  attention: HandIcon,
-  failed: TriangleAlertIcon,
-  working: ActivityIcon,
-  done: CircleCheckIcon,
-  quiet: CircleDashedIcon,
-};
-
-const STATUS_LABELS: Partial<Record<ThreadListStatus, string>> = {
-  approval: THREAD_STATUS_TEXT.approval,
-  input: THREAD_STATUS_TEXT.input,
-  request: msg("Guest is waiting"),
-  preparing: THREAD_STATUS_TEXT.working,
-  working: THREAD_STATUS_TEXT.working,
-  failed: THREAD_STATUS_TEXT.failed,
-  limited: msg("Out of usage"),
-  connecting: msg("Connecting"),
-  reconnecting: msg("Reconnecting"),
-  offline: msg("Offline"),
-};
-
-// A legend read at a glance wants one word, not the settings page's full command name.
-const SHORT_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
-  "request.accept": msg("Accept"),
-  "request.decline": msg("Decline"),
-  "composer.dictation": msg("Talk"),
-  "composer.send": msg("Send"),
-  "composer.sendAndNextThread": msg("Send and next"),
-  "chat.new": msg("New thread"),
-  "thread.readStatus": msg("Status"),
-  "thread.previousAttention": msg("Previous waiting"),
-  "thread.nextAttention": msg("Next waiting"),
-  "thread.previous": msg("Previous thread"),
-  "thread.next": msg("Next thread"),
-  "thread.stop": msg("Stop"),
-  "navigation.back": msg("Back"),
-  "navigation.forward": msg("Forward"),
-  "announce.toggle": msg("Announcements"),
-  "companion.toggle": msg("Exit"),
-  "companion.overview": msg("All threads"),
-  "commandPalette.toggle": msg("Commands"),
-};
-
-function shortCommandLabel(command: KeybindingCommand, messages: MessageResolver): string {
-  const label = SHORT_COMMAND_LABELS[command];
-  return label === undefined ? commandLabel(command, messages) : messages(label);
-}
-
-interface BoardState {
-  readonly tone: BoardTone;
-  readonly label: string;
-  readonly Icon: LucideIcon;
-}
-
-function boardState(thread: EnvironmentThreadShell, messages: MessageResolver): BoardState {
-  const state = (tone: BoardTone, label: string, Icon = TONE_ICON[tone]): BoardState => ({
-    tone,
-    label,
-    Icon,
-  });
-  const status = resolveThreadListStatus(thread);
-  const label = STATUS_LABELS[status];
-  if (status === "approval" || status === "input" || status === "request") {
-    return state("attention", messages(label ?? THREAD_STATUS_TEXT.input));
-  }
-  if (status === "failed" || status === "limited") {
-    return state("failed", messages(label ?? THREAD_STATUS_TEXT.failed));
-  }
-  if (status === "preparing" || status === "working") {
-    return state("working", messages(THREAD_STATUS_TEXT.working));
-  }
-  // Waiting on a child thread is still this turn.
-  if (status === "waiting" && thread.runtime?.status === "running") {
-    return state("working", messages(THREAD_STATUS_TEXT.working));
-  }
-  if (label !== undefined) return state("quiet", messages(label));
-  if (thread.latestRun?.status === "failed") {
-    return state("failed", messages(THREAD_STATUS_TEXT.failed));
-  }
-  if (thread.latestRun?.status === "completed") {
-    return state(
-      hasUnseenCompletion(thread) ? "done" : "quiet",
-      messages(THREAD_STATUS_TEXT.done),
-      CircleCheckIcon,
-    );
-  }
-  return state("quiet", messages(msg("Idle")));
-}
-
-interface Controller {
-  readonly profile: GamepadProfile | null;
-  readonly bindings: ReadonlyArray<GamepadBinding>;
-}
-
-function useController(): Controller | null {
-  const connected = useSyncExternalStore(
-    subscribeGamepadConnections,
-    getConnectedGamepadIds,
-    getConnectedGamepadIds,
-  );
-  const settings = useClientSettings((current) => ({
-    gamepadEnabled: current.gamepadEnabled,
-    gamepadBindings: current.gamepadBindings,
-    gamepadProfileBindings: current.gamepadProfileBindings,
-    gamepadProfile: current.gamepadProfile,
-  }));
-  const gamepadId = connected[0];
-  if (gamepadId === undefined || !settings.gamepadEnabled) return null;
-  const profile = gamepadProfileFor(gamepadId, settings.gamepadProfile);
-  return { profile, bindings: gamepadBindingsFor(settings, profile) };
-}
-
-/** The button to press for a command, with what it does: the next step, spelled out. */
-function ControllerHint({
-  controller,
-  command,
-  label,
-}: {
-  controller: Controller | null;
-  command: KeybindingCommand;
-  label: string;
-}) {
-  const binding = controller?.bindings.find((candidate) => candidate.press === command);
-  if (controller === null || binding === undefined) return null;
-  return (
-    <span className="flex shrink-0 items-center gap-2 text-lg text-foreground">
-      <GamepadGlyph binding={binding} profile={controller.profile} />
-      {label}
-    </span>
-  );
-}
-
-function ControllerLegend({ controller }: { controller: Controller | null }) {
-  const gt = useGT();
-  const messages = useMessages();
-  if (controller === null) return null;
-  // A command bound twice, as on a D-pad and a stick, is listed once.
-  const bindings = controller.bindings.filter(
-    (binding, index, all) =>
-      all.findIndex(
-        (candidate) => candidate.press === binding.press && candidate.hold === binding.hold,
-      ) === index,
-  );
-  return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-6 gap-y-3 border-t border-border pt-5 text-base">
-      {bindings.map((binding) =>
-        binding.press === undefined ? null : (
-          <li key={gamepadBindingKey(binding)} className="flex items-center gap-3">
-            <GamepadGlyph binding={binding} profile={controller.profile} />
-            <span className="min-w-0 leading-tight">
-              <span className="block">{shortCommandLabel(binding.press, messages)}</span>
-              {binding.hold === undefined ? null : (
-                <span className="block text-sm text-muted-foreground">
-                  {gt`Hold: ${shortCommandLabel(binding.hold, messages)}`}
-                </span>
-              )}
-            </span>
-          </li>
-        ),
-      )}
-    </ul>
-  );
-}
+const MAX_OTHER_THREADS = 4;
 
 /** The open thread and the others that want you, sized to be read from across a room. */
 export function CompanionBoard() {
@@ -301,12 +91,9 @@ export function CompanionBoard() {
           delegatedUnderParent,
         ),
     )
-    .map((thread) => ({
-      thread,
-      key: scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
-      ...boardState(thread, messages),
-    }));
+    .map((thread) => boardRow(thread, messages));
   const active = rows.find((row) => row.key === activeKey) ?? null;
+  const statusLine = useThreadStatusLine(active?.thread ?? null);
   const open = rows
     .filter((row) => row.thread.settledOverride !== "settled")
     .toSorted(
@@ -331,15 +118,31 @@ export function CompanionBoard() {
   const listening = voicePhase === "preparing" || voicePhase === "recording";
   const transcribing = voicePhase === "transcribing" || voicePhase === "post-processing";
 
-  const tone = active?.tone ?? "quiet";
+  const tone = view === "overview" ? "quiet" : (active?.tone ?? "quiet");
   const ActiveIcon = active?.Icon ?? CircleDashedIcon;
+  const hints: ReadonlyArray<ControllerGuideHint> =
+    view === "overview"
+      ? [
+          { command: "thread.next", label: gt`Move` },
+          { command: "request.accept", label: gt`Open` },
+          { command: "companion.overview", label: gt`Open thread` },
+        ]
+      : [
+          { command: "composer.dictation" },
+          { command: "request.accept" },
+          { command: "thread.nextAttention" },
+          { command: "companion.overview" },
+        ];
 
   // In the page body, because the app shell's own layers would otherwise sit above it.
   return createPortal(
     <div
       role="region"
       aria-label={gt`Companion view`}
-      className="fixed inset-0 z-50 flex flex-col gap-8 overflow-hidden bg-background py-6 pr-6 pl-9 text-foreground sm:py-10 sm:pr-10 sm:pl-14"
+      className={cn(
+        "fixed inset-0 z-50 flex flex-col gap-6 overflow-hidden bg-background pt-6 pr-6 pl-9 text-foreground sm:gap-8 sm:pt-10 sm:pr-10 sm:pl-14",
+        controller === null ? "pb-6 sm:pb-10" : "pb-18",
+      )}
     >
       <span
         aria-hidden
@@ -387,61 +190,15 @@ export function CompanionBoard() {
       </header>
 
       {view === "overview" ? (
-        <ul
-          key="overview"
-          className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 content-start gap-2 overflow-hidden motion-safe:animate-step-in lg:grid-cols-2"
-        >
-          {open.length === 0 ? (
-            <li className="text-2xl text-muted-foreground">{gt`No open threads.`}</li>
-          ) : null}
-          {open.slice(0, MAX_OVERVIEW_THREADS).map((row) => (
-            <li key={row.key}>
-              <button
-                type="button"
-                aria-current={row.key === activeKey ? "true" : undefined}
-                className={cn(
-                  "flex w-full items-center gap-4 rounded-2xl px-4 py-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-safe:transition-colors",
-                  row.key === activeKey
-                    ? "bg-accent ring-2 ring-foreground/30 ring-inset"
-                    : "bg-muted/40",
-                )}
-                onClick={() => {
-                  openThread(row.thread);
-                  setCompanionView("thread");
-                }}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "flex size-12 shrink-0 items-center justify-center rounded-xl",
-                    TONE_PLATE[row.tone],
-                  )}
-                >
-                  <row.Icon
-                    className={cn(
-                      "size-6",
-                      row.tone === "working" && "motion-safe:animate-status-pulse",
-                    )}
-                  />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-2xl font-medium">{row.thread.title}</span>
-                  <span className="block truncate text-base text-muted-foreground">
-                    {projectTitleOf(row.thread)}
-                  </span>
-                </span>
-                <span className={cn("shrink-0 text-xl font-medium", TONE_TEXT[row.tone])}>
-                  {row.label}
-                </span>
-              </button>
-            </li>
-          ))}
-          {open.length > MAX_OVERVIEW_THREADS ? (
-            <li className="px-4 text-lg text-muted-foreground lg:col-span-2">
-              {gt`and ${String(open.length - MAX_OVERVIEW_THREADS)} more`}
-            </li>
-          ) : null}
-        </ul>
+        <CompanionOverview
+          rows={open}
+          activeKey={activeKey}
+          projectTitleOf={(row) => projectTitleOf(row.thread)}
+          onOpen={(row) => {
+            openThread(row.thread);
+            setCompanionView("thread");
+          }}
+        />
       ) : (
         <>
           <section className="flex min-h-0 flex-col gap-5" aria-live="polite">
@@ -472,14 +229,14 @@ export function CompanionBoard() {
                     TONE_PLATE[active.tone],
                   )}
                 >
-                  <ActiveIcon
-                    className={cn(
-                      "size-7 sm:size-9",
-                      active.tone === "working" && "motion-safe:animate-status-pulse",
-                    )}
-                  />
+                  <ActiveIcon className="size-7 sm:size-9" />
                 </span>
                 {active.label}
+              </p>
+            )}
+            {statusLine === null ? null : (
+              <p className="line-clamp-3 max-w-5xl text-2xl leading-snug text-muted-foreground sm:text-3xl">
+                {statusLine}
               </p>
             )}
             {listening || transcribing ? (
@@ -558,7 +315,7 @@ export function CompanionBoard() {
         </>
       )}
 
-      <ControllerLegend controller={controller} />
+      <ControllerGuide controller={controller} hints={hints} />
     </div>,
     document.body,
   );

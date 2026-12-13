@@ -14,12 +14,14 @@ import { effectiveShortcutsForCommand } from "../keybindings";
 import { commandLabel } from "../components/settings/KeybindingsSettings.logic";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { routeControllerCommand } from "./controllerContexts";
 import {
   type GamepadInput,
   gamepadBindingsFor,
   gamepadProfileFor,
   sameGamepadInput,
 } from "./gamepadProfiles";
+import { noteControllerInput, releaseControllerInput } from "./inputDevice";
 
 /**
  * A Bluetooth gamepad as a second keyboard. Each input (a button, or an axis pushed one way) is
@@ -111,8 +113,26 @@ function shortcutFor(command: KeybindingCommand): KeybindingShortcut | null {
 }
 
 const warnedUnbound = new Set<KeybindingCommand>();
+/** Commands whose press a screen took as a gesture; their release is that screen's too. */
+const routedDown = new Set<KeybindingCommand>();
+
+function keyTarget(command: KeybindingCommand): HTMLElement {
+  const active =
+    document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
+  // Escape in a draft with text is the editor's own, so a controller's stop goes around it.
+  if (command === "thread.stop" && active.closest('[data-testid="composer-editor"]')) {
+    return document.body;
+  }
+  return active;
+}
 
 function dispatchKey(type: "keydown" | "keyup", command: KeybindingCommand): void {
+  if (type === "keydown") {
+    if (routeControllerCommand(command)) {
+      routedDown.add(command);
+      return;
+    }
+  } else if (routedDown.delete(command)) return;
   const shortcut = shortcutFor(command);
   if (shortcut === null) {
     if (type === "keydown" && !warnedUnbound.has(command)) {
@@ -125,9 +145,7 @@ function dispatchKey(type: "keydown" | "keyup", command: KeybindingCommand): voi
     }
     return;
   }
-  const target =
-    document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
-  target.dispatchEvent(new KeyboardEvent(type, keyboardEventInit(shortcut)));
+  keyTarget(command).dispatchEvent(new KeyboardEvent(type, keyboardEventInit(shortcut)));
 }
 
 function tapCommand(command: KeybindingCommand): void {
@@ -166,6 +184,7 @@ function step(
 ): void {
   const state = states.get(slot);
   if (down && state === undefined) {
+    if (bindings !== null) noteControllerInput();
     for (const listener of inputListeners) {
       listener({ gamepadId: gamepad.id, input, phase: "down" });
     }
@@ -303,6 +322,7 @@ function syncPolling(): void {
     timer = null;
   }
   releaseAll();
+  releaseControllerInput();
   publishConnected(listConnected());
 }
 
