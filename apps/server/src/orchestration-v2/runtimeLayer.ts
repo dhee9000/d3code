@@ -45,6 +45,8 @@ import * as ProviderContinuationService from "./ProviderContinuationService.ts";
 import * as ThreadStatusSummaryService from "./ThreadStatusSummaryService.ts";
 import * as BotService from "../bots/BotService.ts";
 import * as BotStore from "../bots/BotStore.ts";
+import * as GadgetService from "../gadget/GadgetService.ts";
+import * as GadgetStore from "../gadget/GadgetStore.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
@@ -369,6 +371,16 @@ const layerThreadStatusSummaryProvided = ThreadStatusSummaryService.layer.pipe(
     ),
   ),
 );
+const layerGadgetServiceProvided = GadgetService.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      GadgetStore.layer,
+      layerThreadManagementProvided,
+      ProjectStore.layer,
+      layerThreadStatusSummaryProvided,
+    ),
+  ),
+);
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -461,6 +473,7 @@ export const layerProduction = Layer.mergeAll(
   BotStore.layer,
   layerBotServiceProvided,
   layerThreadStatusSummaryProvided,
+  layerGadgetServiceProvided,
   layerScheduledTaskProvided,
   layerWorkflowsProvided,
   layerThreadWorkspaceServiceProvided,
