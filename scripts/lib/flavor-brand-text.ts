@@ -4,7 +4,7 @@ import * as NodePath from "node:path";
 
 import type { AppFlavor } from "@t3tools/shared/appFlavor";
 
-const TEXT_FILE = /\.(?:[cm]?js|html|webmanifest)$/u;
+const TEXT_FILE = /\.(?:[cm]?js|html|svg|webmanifest)$/u;
 
 /**
  * Renames the product and its terminal command in built text. The source keeps the official
