@@ -22,6 +22,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { runStagedServicePreflight } from "./servicePreflight.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
 import { buildAppFlavor } from "@t3tools/shared/appFlavor";
+import { ensureServiceRuntime } from "./flavorRuntime.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 import {
   serviceLauncherIsRunning,
@@ -30,7 +31,6 @@ import {
   waitForServiceLauncherExit,
 } from "../serviceLauncher.ts";
 import {
-  ensurePinnedRuntimeInstalled,
   launcherOwnsVersionsDir,
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
@@ -1360,7 +1360,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     }
 
-    yield* ensurePinnedRuntimeInstalled({
+    yield* ensureServiceRuntime({
       baseDir: input.baseDir,
       version: input.cliVersion,
       fs,

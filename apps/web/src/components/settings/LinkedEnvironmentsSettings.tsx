@@ -40,6 +40,9 @@ import {
   useLinkThroughRoutes,
 } from "~/state/peerLinks";
 import { useEnvironments } from "~/state/environments";
+import { HomeAutoLinkSettings } from "~/home/HomeAutoLinkSettings";
+import { noteUnlinked } from "~/home/homeAutoLink";
+import { useHomeEnvironmentId } from "~/home/homeEnvironment";
 import { useEnvironmentQuery } from "~/state/query";
 import {
   useEnvironmentScope,
@@ -132,6 +135,7 @@ export function LinkedEnvironmentsSettings({
   const search = searchableSetting("linked-environments");
   // A batch needs at least two other machines this app has saved.
   const otherMachines = useEnvironments().environments.length - 1;
+  const isHome = useHomeEnvironmentId() === environmentId;
   return (
     <SettingsSection
       {...(isSearchTarget ? { id: search.id } : {})}
@@ -175,6 +179,7 @@ export function LinkedEnvironmentsSettings({
           />
         ))
       )}
+      {isHome ? <HomeAutoLinkSettings /> : null}
     </SettingsSection>
   );
 }
@@ -769,6 +774,7 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
     const result = await unlink({ environmentId, input: { environmentId: link.environmentId } });
     setBusy(false);
     if (result._tag === "Success") {
+      noteUnlinked(environmentId, link.environmentId);
       if (result.value.removed && result.value.endedThere !== true) {
         toastManager.add({
           type: "warning",

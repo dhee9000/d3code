@@ -486,6 +486,15 @@ export const SpeechOutputRate = Schema.Number.check(
 );
 export type SpeechOutputRate = typeof SpeechOutputRate.Type;
 
+export const CompanionScene = Schema.Literals([
+  "blueprint",
+  "rainfall",
+  "tidepool",
+  "campfire",
+  "still",
+]);
+export type CompanionScene = typeof CompanionScene.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -722,6 +731,8 @@ export const ClientSettingsSchema = Schema.Struct({
   speechOutputVoice: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   // Speak attention changes (needs approval, finished, failed) for threads as they happen.
   announceAttentionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // The moving backdrop of the companion view and the board on this device.
+  companionScene: CompanionScene.pipe(Schema.withDecodingDefault(Effect.succeed("blueprint"))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 export type ClientSettingsPatch = Partial<ClientSettings>;
@@ -1566,6 +1577,8 @@ export const ServerSettings = Schema.Struct({
       Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
     ),
   ),
+  /** TypeSafe's Jev decision model, which places finished threads on the board. */
+  jevApiKey: SettingsSecretValue.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),
@@ -2319,6 +2332,7 @@ export const ServerSettingsPatch = Schema.Struct({
       elevenlabs: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
+  jevApiKey: Schema.optionalKey(SettingsSecretValue),
   speechModelId: Schema.optionalKey(Schema.String),
   speechAcceleration: Schema.optionalKey(SpeechAcceleration),
   speechModelUnloadTimeout: Schema.optionalKey(SpeechModelUnloadTimeout),

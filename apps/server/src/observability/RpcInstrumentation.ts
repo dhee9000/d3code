@@ -42,6 +42,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverRefreshProviders]: "server",
   [WS_METHODS.serverThreadStatusSummary]: "server",
   [WS_METHODS.serverSubscribeThreadStatusSummary]: "server",
+  [WS_METHODS.serverSubscribeThreadBoard]: "server",
   [WS_METHODS.botsList]: "bots",
   [WS_METHODS.botsSave]: "bots",
   [WS_METHODS.botsDelete]: "bots",

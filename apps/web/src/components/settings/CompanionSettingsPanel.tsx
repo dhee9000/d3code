@@ -4,7 +4,15 @@ import {
   type KeybindingCommand,
   STATIC_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
-import { Gamepad2Icon, MonitorIcon, PlusIcon, Trash2Icon, Volume2Icon } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  Gamepad2Icon,
+  KanbanIcon,
+  MonitorIcon,
+  PlusIcon,
+  Trash2Icon,
+  Volume2Icon,
+} from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 
@@ -33,10 +41,12 @@ import {
   useClientSettings,
 } from "../../hooks/useSettings";
 import { listSpeechOutputVoices, speak, speechOutputAvailable } from "../../speech/speechOutput";
+import { SceneSelect } from "../companion/ScenePicker";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { JevKeySetting } from "./JevKeySetting";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -99,6 +109,7 @@ export function CompanionSettingsPanel() {
   const gt = useGT();
   const messages = useMessages();
   const setting = useSearchableSetting();
+  const navigate = useNavigate();
   const settings = useClientSettings((current) => ({
     gamepadEnabled: current.gamepadEnabled,
     gamepadBindings: current.gamepadBindings,
@@ -200,6 +211,25 @@ export function CompanionSettingsPanel() {
             </Button>
           }
         />
+        <SettingsRow
+          {...setting("companion-scene")}
+          devicePreference
+          description={gt`The moving backdrop behind the companion view and the board, drawn in your theme's colors a few times a second. Still turns it off.`}
+          control={<SceneSelect />}
+        />
+      </SettingsSection>
+      <SettingsSection id="companion-board" title={gt({ context: "the board of threads" })`Board`}>
+        <SettingsRow
+          {...setting("companion-board-open")}
+          description={gt`Every open thread as a card in one of five columns, from not started to done.`}
+          control={
+            <Button size="sm" variant="outline" onClick={() => void navigate({ to: "/board" })}>
+              <KanbanIcon />
+              <T>Open board</T>
+            </Button>
+          }
+        />
+        <JevKeySetting />
       </SettingsSection>
       <SettingsSection id="companion-controller" title={gt`Game controller`}>
         <SettingsRow

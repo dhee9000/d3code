@@ -2798,11 +2798,19 @@ export function isDesktopPreviewVersion(version: string): boolean {
 }
 
 export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
+  if (BUILD_FLAVOR.id === "d3") return "d3";
   return resolveWebAssetBrandForChannel(resolveDesktopUpdateChannel(version));
 }
 
 export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
-  // Until a flavor has its own artwork, the blueprint icon tells it apart in the Dock.
+  if (BUILD_FLAVOR.id === "d3") {
+    return {
+      macIconPng: BRAND_ASSET_PATHS.d3MacIconPng,
+      linuxIconPng: BRAND_ASSET_PATHS.d3LinuxIconPng,
+      windowsIconIco: BRAND_ASSET_PATHS.d3WindowsIconIco,
+    };
+  }
+  // A flavor without its own artwork is told apart in the Dock by the blueprint icon.
   if (!BUILD_FLAVOR.official) {
     return {
       macIconPng: BRAND_ASSET_PATHS.developmentDesktopIconPng,
@@ -4025,6 +4033,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     }
   }
   if (options.platform === "mac" && options.target === "dmg") {
+    // The background is drawn to a picture here, so its wording and mark are renamed first.
+    if (!BUILD_FLAVOR.official) {
+      applyFlavorBrandText(path.join(stageResourcesDir, "dmg"), BUILD_FLAVOR);
+    }
     yield* stageDesktopDmgBackground(
       stageResourcesDir,
       resolveDesktopUpdateChannel(appVersion),

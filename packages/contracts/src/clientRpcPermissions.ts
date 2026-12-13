@@ -61,6 +61,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // A status summary runs a model on this environment's providers, as a review guide does.
   [WS_METHODS.serverThreadStatusSummary]: AuthOrchestrationOperateScope,
   [WS_METHODS.serverSubscribeThreadStatusSummary]: AuthOrchestrationOperateScope,
+  // Placing a finished thread spends the owner's Jev key.
+  [WS_METHODS.serverSubscribeThreadBoard]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsSave]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsOpenChat]: AuthOrchestrationOperateScope,

@@ -18,7 +18,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 
 import { setCompanionView, useCompanionView } from "../../companion/companionMode";
-import { useThreadStatusLine } from "../../companion/threadStatusLine";
+import { type ThreadStatusLine, useThreadStatusLine } from "../../companion/threadStatusLine";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
@@ -41,7 +41,11 @@ import {
   TONE_TEXT,
 } from "./boardState";
 import { COMPANION_BAR_INSET, CompanionBar } from "./CompanionBar";
+import { CompanionDisplayView } from "./CompanionDisplayView";
 import { CompanionOverview } from "./CompanionOverview";
+import { GlyphField, SCENE_SURFACE } from "./GlyphField";
+import { fleetMood, toneMood } from "./sceneMood";
+import { useCompanionScene } from "./ScenePicker";
 import { type ControllerGuideHint, ControllerHint, useController } from "./ControllerGuide";
 
 const MAX_OTHER_THREADS = 3;
@@ -74,7 +78,7 @@ function ThreadClock({ row }: { row: BoardRow }) {
  * What the open thread is doing, in the most telling words on hand: what it is asking, then the
  * server's running summary, then what the thread's own row says about it.
  */
-function ThreadBrief({ row, statusLine }: { row: BoardRow; statusLine: string | null }) {
+function ThreadBrief({ row, status }: { row: BoardRow; status: ThreadStatusLine }) {
   const gt = useGT();
   const { thread } = row;
   // The chat underneath already holds this thread's detail; this only reads it.
@@ -86,7 +90,7 @@ function ThreadBrief({ row, statusLine }: { row: BoardRow; statusLine: string | 
     requests?.userInputs[0]?.questions[0]?.question ?? approval?.detail ?? approval?.reason ?? null;
   const failure = row.tone === "failed" ? (thread.runtime?.lastError ?? null) : null;
   const goal = thread.goal?.objective ?? null;
-  const brief = statusLine ?? failure ?? (goal === null ? null : gt`Goal: ${goal}`);
+  const brief = status.line ?? failure ?? (goal === null ? null : gt`Goal: ${goal}`);
   const subagents = thread.runningSubagentCount ?? 0;
   return (
     <div className="flex max-w-6xl min-w-0 flex-col gap-4">
@@ -98,7 +102,9 @@ function ThreadBrief({ row, statusLine }: { row: BoardRow; statusLine: string | 
           {ask}
         </p>
       )}
-      {brief === null ? null : (
+      {status.display !== null ? (
+        <CompanionDisplayView display={status.display} />
+      ) : brief === null ? null : (
         <p dir="auto" className="line-clamp-5 text-2xl leading-snug sm:text-3xl">
           {brief}
         </p>
@@ -173,7 +179,8 @@ export function CompanionBoard() {
     )
     .map((thread) => boardRow(thread, messages));
   const active = rows.find((row) => row.key === activeKey) ?? null;
-  const statusLine = useThreadStatusLine(active?.thread ?? null);
+  const status = useThreadStatusLine(active?.thread ?? null);
+  const scene = useCompanionScene();
   const open = rows
     .filter((row) => row.thread.settledOverride !== "settled")
     .toSorted(
@@ -194,6 +201,7 @@ export function CompanionBoard() {
     });
   const waiting = rows.filter((row) => row.tone === "attention").length;
   const working = rows.filter((row) => row.tone === "working").length;
+  const finished = rows.filter((row) => row.tone === "done").length;
   const projectTitle = active === null ? null : projectTitleOf(active.thread);
   const listening = voicePhase === "preparing" || voicePhase === "recording";
   const transcribing = voicePhase === "transcribing" || voicePhase === "post-processing";
@@ -220,8 +228,22 @@ export function CompanionBoard() {
     <div
       role="region"
       aria-label={gt`Companion view`}
-      className="fixed inset-0 z-50 overflow-hidden bg-background text-foreground"
+      className={cn(
+        "fixed inset-0 z-50 overflow-hidden bg-background text-foreground",
+        SCENE_SURFACE[scene],
+      )}
     >
+      <GlyphField
+        scene={scene}
+        activity={Math.max(0.15, working / Math.max(1, open.length))}
+        mood={
+          view === "overview"
+            ? fleetMood(waiting, working)
+            : (status.display?.mood ?? toneMood(active?.tone ?? "quiet"))
+        }
+        celebrations={finished}
+        className="opacity-60"
+      />
       {view === "overview" ? (
         <CompanionOverview
           rows={open}
@@ -236,7 +258,7 @@ export function CompanionBoard() {
       ) : (
         <>
           <CompanionBar {...bar} />
-          <div className={cn("size-full px-2 pb-2", COMPANION_BAR_INSET)}>
+          <div className={cn("relative size-full px-2 pb-2", COMPANION_BAR_INSET)}>
             <div
               className={cn(
                 "flex size-full flex-col gap-6 overflow-hidden rounded-lg border bg-muted/30 p-6 motion-safe:transition-colors motion-safe:duration-500 sm:gap-8 sm:p-10",
@@ -276,7 +298,7 @@ export function CompanionBoard() {
                     {active.label}
                   </p>
                 )}
-                {active === null ? null : <ThreadBrief row={active} statusLine={statusLine} />}
+                {active === null ? null : <ThreadBrief row={active} status={status} />}
                 {listening || transcribing ? (
                   <p className="flex flex-wrap items-center gap-x-6 gap-y-2 text-2xl text-info motion-safe:animate-step-in sm:text-3xl">
                     <span className="flex items-center gap-3">

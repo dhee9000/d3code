@@ -20,6 +20,7 @@ import {
 import { isElectron } from "../../env";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { SceneCycleButton } from "./ScenePicker";
 import {
   type Controller,
   type ControllerGuideHint,
@@ -89,6 +90,7 @@ export function CompanionBar({
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {pager}
+          <SceneCycleButton />
           {controller === null ? null : (
             <Button
               size="icon"

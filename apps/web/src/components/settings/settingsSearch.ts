@@ -678,6 +678,24 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("status board distance wall tablet away from keyboard big text")],
   },
   {
+    id: "companion-scene",
+    title: msg("Scene"),
+    to: "/settings/companion",
+    searchTerms: [msg("backdrop animation theme screensaver glyphs rain campfire blueprint still")],
+  },
+  {
+    id: "companion-board-open",
+    title: msg("Board"),
+    to: "/settings/companion",
+    searchTerms: [msg("kanban columns backlog review done threads cards")],
+  },
+  {
+    id: "companion-board",
+    title: msg("Jev API key"),
+    to: "/settings/companion",
+    searchTerms: [msg("jev typesafe decision model classify board key sort finished threads")],
+  },
+  {
     id: "companion-controller",
     title: msg("Game controller"),
     to: "/settings/companion",

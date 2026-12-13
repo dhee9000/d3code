@@ -199,6 +199,7 @@ import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadStatusSummaryService from "./orchestration-v2/ThreadStatusSummaryService.ts";
+import * as ThreadBoardService from "./orchestration-v2/ThreadBoardService.ts";
 import * as BotService from "./bots/BotService.ts";
 import * as BotStore from "./bots/BotStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
@@ -1699,6 +1700,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(TerminalManager.TerminalManager)({}),
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
   Layer.mock(ThreadStatusSummaryService.ThreadStatusSummaryService)({}),
+  Layer.mock(ThreadBoardService.ThreadBoardService)({}),
   BotStore.layerEmpty,
   Layer.mock(BotService.BotService)({}),
   Layer.mock(ThreadManagement.ThreadManagementService)({}),
@@ -4714,6 +4716,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       // Repairing an existing thread must not launch another one.
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
       Layer.mock(ThreadStatusSummaryService.ThreadStatusSummaryService)({}),
+      Layer.mock(ThreadBoardService.ThreadBoardService)({}),
       BotStore.layerEmpty,
       Layer.mock(BotService.BotService)({}),
       Layer.mock(AgentSessionImporter.AgentSessionImporter)({
