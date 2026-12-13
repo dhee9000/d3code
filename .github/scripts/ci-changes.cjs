@@ -10,6 +10,8 @@ const INERT = [
   /^\.(agents|cursor|vscode|devcontainer|macroscope|repos)\//,
   /^[^/]+\.md$/,
   /^LICENSE$/,
+  // C for companion gadgets; .github/workflows/firmware.yml builds and tests it.
+  /^firmware\//,
 ];
 
 // Shared test setup and vendored mobile dependencies affect every package.
@@ -27,6 +29,11 @@ const EXTRA_OWNERS = [
   [/^native\/browser-secret\//, ["@t3tools/desktop"]],
   [/^native\/kde-snap-shot\//, ["@t3tools/desktop"]],
   [/^native\/libghostty-vt\//, ["@t3tools/web", "@t3tools/mobile-nitro"]],
+  // scripts/gadget-protocol-gen.test.ts checks these two against the contract.
+  [
+    /^firmware\/core\/(include\/gadget\/protocol_gen\.h|tests\/fixtures\/frames\.json)$/,
+    ["@t3tools/scripts"],
+  ],
   // apps/server/src/cloud/ConnectReachability.test.ts checks the guide's headings.
   [/^docs\/user\/t3-connect-troubleshooting\.md$/, ["t3"]],
   // apps/mobile-nitro imports/bundles/symlinks shared catalogs, assets, browser streams, and native sources from apps/mobile.

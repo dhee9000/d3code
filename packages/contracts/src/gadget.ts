@@ -19,12 +19,15 @@ export const GADGET_REVOKE_PATH = `${GADGET_ROUTE_PREFIX}/gadgets/revoke`;
 
 /** A text frame never exceeds this, so firmware parses into one fixed buffer. */
 export const GADGET_MAX_FRAME_BYTES = 4096;
-const GADGET_MAX_ROWS = 16;
-const GADGET_NAME_MAX_LENGTH = 40;
+export const GADGET_MAX_ROWS = 16;
+/** A thread with a longer id is left off gadgets; firmware keeps ids in fixed buffers. */
+export const GADGET_THREAD_ID_MAX_LENGTH = 64;
+export const GADGET_REQUEST_KEY_LENGTH = 12;
+export const GADGET_NAME_MAX_LENGTH = 40;
 export const GADGET_TITLE_MAX_LENGTH = 48;
 export const GADGET_PROJECT_MAX_LENGTH = 24;
 export const GADGET_ASK_MAX_LENGTH = 400;
-const GADGET_TEXT_MAX_LENGTH = 600;
+export const GADGET_TEXT_MAX_LENGTH = 600;
 export const GADGET_PAIRING_CODE_LENGTH = 8;
 export const GADGET_PAIRING_CODE_TTL_MS = 5 * 60 * 1000;
 /** A quiet socket gets a `ping` this often; a gadget drops the link after two go missing. */
@@ -70,7 +73,7 @@ export const GadgetHello = Schema.Struct({
 export type GadgetHello = typeof GadgetHello.Type;
 
 /** Stands in for a pending request's id, which runs to hundreds of characters. */
-export const GadgetRequestKey = Schema.String.check(Schema.isMaxLength(16));
+export const GadgetRequestKey = Schema.String.check(Schema.isMaxLength(GADGET_REQUEST_KEY_LENGTH));
 
 /** `id` comes back on the matching `ack`. */
 const commandFields = { id: Schema.Int, thread: ThreadId } as const;

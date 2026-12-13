@@ -4,6 +4,8 @@ import {
   GADGET_ASK_MAX_LENGTH,
   GADGET_PROJECT_MAX_LENGTH,
   GADGET_PROTOCOL_VERSION,
+  GADGET_REQUEST_KEY_LENGTH,
+  GADGET_THREAD_ID_MAX_LENGTH,
   GADGET_TITLE_MAX_LENGTH,
   type Gadget,
   type GadgetCommand,
@@ -110,7 +112,7 @@ function projectGadgetEntry(input: {
   readonly nowMs: number;
 }): GadgetBoardEntry | null {
   const { thread } = input;
-  if (thread.archivedAt != null) return null;
+  if (thread.archivedAt != null || thread.id.length > GADGET_THREAD_ID_MAX_LENGTH) return null;
   const awareness = projectThreadAwarenessV2({
     // Only the deep link uses it, and a gadget has no use for a link.
     environmentId: EnvironmentId.make("gadget"),
@@ -136,7 +138,9 @@ function projectGadgetEntry(input: {
       title: clipGadgetText(thread.title, GADGET_TITLE_MAX_LENGTH),
       project: clipGadgetText(input.projectTitle, GADGET_PROJECT_MAX_LENGTH),
       phase,
-      ...(waiting ? { request: GadgetStore.sha256Hex(request.id).slice(0, 12) } : {}),
+      ...(waiting
+        ? { request: GadgetStore.sha256Hex(request.id).slice(0, GADGET_REQUEST_KEY_LENGTH) }
+        : {}),
       ...(waiting && input.ask !== undefined
         ? { ask: clipGadgetText(input.ask, GADGET_ASK_MAX_LENGTH) }
         : {}),

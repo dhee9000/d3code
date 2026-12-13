@@ -1,0 +1,3 @@
+core/include/gadget/protocol_gen.h
+third_party/**
+build/**

@@ -1,0 +1,131 @@
+{
+  "server": [
+    {
+      "t": "welcome",
+      "v": 1,
+      "name": "Desk gadget",
+      "time": 1797175052,
+      "can": {
+        "respond": true,
+        "stop": true,
+        "send": false
+      }
+    },
+    {
+      "t": "thread",
+      "row": {
+        "id": "mcp:019d9fbb-44e3-4342-acbe-5f8323ffdd43",
+        "title": "Fix the flaky login test",
+        "project": "t3code",
+        "phase": "working",
+        "at": 1797175058
+      }
+    },
+    {
+      "t": "thread",
+      "row": {
+        "id": "mcp:019d9fbb-44e3-4342-acbe-5f8323ffdd43",
+        "title": "Quote \" and \\ and é — 日本語 😀",
+        "project": "t3code",
+        "phase": "approval",
+        "request": "3ba5699c0ae7",
+        "ask": "The agent asked to run a command.\nprintf 'hello' > out.txt",
+        "at": 1797175059
+      }
+    },
+    {
+      "t": "thread",
+      "row": {
+        "id": "thread-2",
+        "title": "Pick a schema style",
+        "project": "Scratch",
+        "phase": "input",
+        "request": "ff1a42f937af",
+        "ask": "Strict schemas or UI flexibility? Options: Strict schemas, UI flexibility.",
+        "at": 1797175036
+      }
+    },
+    {
+      "t": "gone",
+      "id": "thread-2"
+    },
+    {
+      "t": "ack",
+      "id": 7,
+      "ok": true
+    },
+    {
+      "t": "ack",
+      "id": 8,
+      "ok": false,
+      "error": "That request is no longer waiting."
+    },
+    {
+      "t": "summary",
+      "thread": "thread-2",
+      "text": "It is waiting for your answer."
+    },
+    {
+      "t": "ping"
+    },
+    {
+      "t": "bye",
+      "reason": "revoked",
+      "v": 1
+    }
+  ],
+  "device": [
+    {
+      "t": "hello",
+      "v": 1,
+      "fw": "0.1.0",
+      "board": "host-sim",
+      "caps": {
+        "display": {
+          "w": 172,
+          "h": 320,
+          "color": true
+        },
+        "rows": 5,
+        "led": true,
+        "haptic": true,
+        "mic": false,
+        "speaker": false
+      }
+    },
+    {
+      "t": "approve",
+      "id": 1,
+      "thread": "thread-2",
+      "request": "ff1a42f937af"
+    },
+    {
+      "t": "decline",
+      "id": 2,
+      "thread": "thread-2",
+      "request": "ff1a42f937af"
+    },
+    {
+      "t": "stop",
+      "id": 3,
+      "thread": "thread-2"
+    },
+    {
+      "t": "send",
+      "id": 4,
+      "thread": "thread-2",
+      "text": "Use \"strict\" schemas."
+    },
+    {
+      "t": "summarize",
+      "id": 5,
+      "thread": "thread-2"
+    },
+    {
+      "t": "status",
+      "battery": 82,
+      "charging": false,
+      "rssi": -61
+    }
+  ]
+}

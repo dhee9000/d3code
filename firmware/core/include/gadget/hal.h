@@ -1,0 +1,235 @@
+#ifndef GADGET_HAL_H
+#define GADGET_HAL_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* A single-board build names its board file (-DGADGET_BOARD_FILE="my-board.h") and the code for
+   capabilities it lacks compiles out. Without one (the simulator, tests) everything is built
+   and the board is chosen at run time. */
+#ifdef GADGET_BOARD_FILE
+#include GADGET_BOARD_FILE
+#define GADGET_HAS_DISPLAY GADGET_BOARD_DISPLAY
+#define GADGET_HAS_LED GADGET_BOARD_LED
+#define GADGET_HAS_HAPTIC GADGET_BOARD_HAPTIC
+#define GADGET_HAS_SPEAKER GADGET_BOARD_SPEAKER
+#define GADGET_HAS_BATTERY GADGET_BOARD_BATTERY
+#else
+#define GADGET_HAS_DISPLAY 1
+#define GADGET_HAS_LED 1
+#define GADGET_HAS_HAPTIC 1
+#define GADGET_HAS_SPEAKER 1
+#define GADGET_HAS_BATTERY 1
+#endif
+
+/* ---- Logical input ---- */
+
+typedef enum {
+  GADGET_IN_UP,
+  GADGET_IN_DOWN,
+  GADGET_IN_LEFT,
+  GADGET_IN_RIGHT,
+  GADGET_IN_OK,
+  GADGET_IN_BACK,
+  GADGET_IN_TALK,
+  GADGET_IN_APPROVE,
+  GADGET_IN_DECLINE,
+  GADGET_IN_STOP,
+  GADGET_IN_COUNT
+} gadget_input_t;
+
+typedef enum { GADGET_EDGE_PRESS, GADGET_EDGE_HOLD, GADGET_EDGE_RELEASE } gadget_edge_t;
+
+typedef struct {
+  uint8_t input;
+  uint8_t edge;
+} gadget_input_event_t;
+
+#define GADGET_INPUT_QUEUE_SIZE 16
+
+/* Every source pushes here. Sources send press and release; the app adds `hold` from the clock.
+   Not interrupt safe: push from the loop that ticks the app. */
+typedef struct {
+  gadget_input_event_t events[GADGET_INPUT_QUEUE_SIZE];
+  uint8_t head;
+  uint8_t count;
+} gadget_input_queue_t;
+
+bool gadget_input_push(gadget_input_queue_t *queue, gadget_input_t input, gadget_edge_t edge);
+/* A press and its release, for controls with no held state (a touch button, an encoder detent). */
+bool gadget_input_click(gadget_input_queue_t *queue, gadget_input_t input);
+bool gadget_input_pop(gadget_input_queue_t *queue, gadget_input_event_t *out);
+
+/* Something that produces logical input: the board's own controls, a touch layer, and later a
+   wireless handheld. The app polls each one every tick. */
+typedef struct {
+  void *ctx;
+  void (*poll)(void *ctx, gadget_input_queue_t *queue, uint64_t now_ms);
+} gadget_input_source_t;
+
+/* ---- Board description ---- */
+
+typedef enum { GADGET_LAYOUT_NONE, GADGET_LAYOUT_TALL, GADGET_LAYOUT_ROUND } gadget_layout_t;
+
+typedef enum {
+  GADGET_CONTROL_BUTTON, /* down is press, up is release */
+  GADGET_CONTROL_TAP,    /* gestures on one button: each sends a click */
+  GADGET_CONTROL_DOUBLE_TAP,
+  GADGET_CONTROL_LONG,
+  GADGET_CONTROL_TURN_CW, /* one click per encoder detent */
+  GADGET_CONTROL_TURN_CCW
+} gadget_control_kind_t;
+
+/* `control` is a number the port gives a physical control: a key, a GPIO button, an encoder. */
+typedef struct {
+  uint8_t control;
+  uint8_t kind;
+  uint8_t input;
+  const char *label;
+} gadget_control_map_t;
+
+typedef struct {
+  const char *name;
+  gadget_layout_t layout; /* GADGET_LAYOUT_NONE for a board with no display */
+  uint16_t width, height;
+  bool round, color, touch;
+  uint8_t rows;
+  bool led, haptic, mic, speaker, battery;
+  uint16_t inputs; /* bit per gadget_input_t the owner can produce */
+  const gadget_control_map_t *controls;
+  uint8_t control_count;
+} gadget_board_t;
+
+#define GADGET_INPUT_BIT(input) ((uint16_t)(1u << (input)))
+
+static inline bool gadget_board_has_input(const gadget_board_t *board, gadget_input_t input) {
+  return (board->inputs & GADGET_INPUT_BIT(input)) != 0;
+}
+
+/* ---- Capabilities. Each is NULL on a board without it. ---- */
+
+typedef struct {
+  void *ctx;
+  uint64_t (*now_ms)(void *ctx); /* monotonic */
+  uint32_t (*random)(void *ctx);
+} gadget_clock_hal_t;
+
+/* Small strings by key: "token", "url", "name", "quiet". */
+typedef struct {
+  void *ctx;
+  bool (*get)(void *ctx, const char *key, char *out, size_t cap);
+  bool (*set)(void *ctx, const char *key, const char *value); /* NULL value erases */
+} gadget_storage_hal_t;
+
+typedef enum {
+  GADGET_LINK_NONE,    /* nothing happened */
+  GADGET_LINK_OPENED,  /* the socket is up; send `hello` */
+  GADGET_LINK_FRAME,   /* one text frame is in the buffer */
+  GADGET_LINK_CLOSED,  /* dropped, refused or unreachable */
+  GADGET_LINK_REJECTED /* the upgrade answered 401: the token no longer works */
+} gadget_link_event_t;
+
+typedef struct {
+  void *ctx;
+  /* Starts connecting to `url` (http://host:port) + GADGET_SOCKET_PATH with a bearer token.
+     The result arrives from `poll` as OPENED, CLOSED or REJECTED. */
+  void (*connect)(void *ctx, const char *url, const char *token);
+  bool (*send)(void *ctx, const char *text, size_t len);
+  /* Never blocks. A FRAME is written to `buf`, terminated, with its length in `len`. */
+  gadget_link_event_t (*poll)(void *ctx, char *buf, size_t cap, size_t *len);
+  void (*close)(void *ctx);
+  /* Blocking JSON POST. Returns the HTTP status, or a negative number when it did not get one.
+     The response body is written to `response`, terminated. */
+  int (*http_post)(void *ctx, const char *url, const char *path, const char *body, char *response,
+                   size_t cap);
+} gadget_transport_hal_t;
+
+/* Pixels go through LVGL's display driver; this is only the panel's power. */
+typedef struct {
+  void *ctx;
+  void (*set_brightness)(void *ctx, uint8_t percent);
+  void (*set_sleep)(void *ctx, bool asleep);
+} gadget_display_hal_t;
+
+typedef struct {
+  void *ctx;
+  void (*set)(void *ctx, uint8_t r, uint8_t g, uint8_t b);
+} gadget_led_hal_t;
+
+typedef struct {
+  void *ctx;
+  void (*set)(void *ctx, uint8_t strength); /* 0 stops the motor */
+} gadget_haptic_hal_t;
+
+typedef enum {
+  GADGET_EARCON_NONE,
+  GADGET_EARCON_APPROVAL,
+  GADGET_EARCON_INPUT,
+  GADGET_EARCON_DONE,
+  GADGET_EARCON_FAILED
+} gadget_earcon_t;
+
+/* Declared for the audio milestone. Nothing implements `write` or `read` yet. */
+typedef struct {
+  void *ctx;
+  void (*earcon)(void *ctx, gadget_earcon_t earcon);
+  size_t (*write)(void *ctx, const int16_t *samples, size_t count, uint32_t rate_hz);
+} gadget_audio_out_hal_t;
+
+typedef struct {
+  void *ctx;
+  bool (*start)(void *ctx, uint32_t rate_hz);
+  size_t (*read)(void *ctx, int16_t *samples, size_t capacity);
+  void (*stop)(void *ctx);
+} gadget_audio_in_hal_t;
+
+typedef struct {
+  void *ctx;
+  int (*battery_percent)(void *ctx); /* negative when there is no battery */
+  bool (*charging)(void *ctx);
+  bool (*external)(void *ctx); /* on USB or another supply */
+} gadget_power_hal_t;
+
+#define GADGET_MAX_INPUT_SOURCES 4
+
+typedef struct {
+  const gadget_board_t *board;
+  const gadget_clock_hal_t *clock;         /* required */
+  const gadget_storage_hal_t *storage;     /* required */
+  const gadget_transport_hal_t *transport; /* required */
+  const gadget_display_hal_t *display;
+  const gadget_led_hal_t *led;
+  const gadget_haptic_hal_t *haptic;
+  const gadget_audio_out_hal_t *audio_out;
+  const gadget_audio_in_hal_t *audio_in;
+  const gadget_power_hal_t *power;
+  const gadget_input_source_t *sources[GADGET_MAX_INPUT_SOURCES];
+} gadget_hal_t;
+
+/* ---- Physical controls to logical input, as the board file maps them ---- */
+
+#define GADGET_GESTURE_SLOTS 2
+#define GADGET_LONG_PRESS_MS 600
+#define GADGET_DOUBLE_TAP_MS 300
+
+typedef struct {
+  const gadget_board_t *board;
+  struct {
+    uint8_t control;
+    bool used, down, long_sent;
+    uint8_t taps;
+    uint64_t changed_at;
+  } gesture[GADGET_GESTURE_SLOTS];
+} gadget_controls_t;
+
+void gadget_controls_init(gadget_controls_t *controls, const gadget_board_t *board);
+void gadget_controls_button(gadget_controls_t *controls, gadget_input_queue_t *queue,
+                            uint8_t control, bool down, uint64_t now_ms);
+/* Positive detents turn clockwise. */
+void gadget_controls_turn(gadget_controls_t *controls, gadget_input_queue_t *queue, uint8_t control,
+                          int detents);
+void gadget_controls_tick(gadget_controls_t *controls, gadget_input_queue_t *queue,
+                          uint64_t now_ms);
+
+#endif

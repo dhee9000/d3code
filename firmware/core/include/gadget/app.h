@@ -1,0 +1,106 @@
+#ifndef GADGET_APP_H
+#define GADGET_APP_H
+
+#include "gadget/behaviors.h"
+#include "gadget/hal.h"
+#include "gadget/model.h"
+
+#define GADGET_HOLD_MS 700
+/* An ask must have been on screen this long before a key can answer it. */
+#define GADGET_ANSWER_ARM_MS 500
+#define GADGET_SILENCE_MS 45000
+#define GADGET_HELLO_TIMEOUT_MS 10000
+#define GADGET_ACK_TIMEOUT_MS 10000
+#define GADGET_BACKOFF_MIN_MS 1000
+#define GADGET_BACKOFF_MAX_MS 30000
+#define GADGET_UPDATE_RETRY_MS 60000
+/* Rows hold their places this long after the last input. */
+#define GADGET_INTERACTION_MS 5000
+
+#define GADGET_URL_SIZE 128
+#define GADGET_TOKEN_SIZE 128
+#define GADGET_NOTE_SIZE 96
+#define GADGET_TX_SIZE 512
+
+typedef enum { GADGET_VIEW_BOARD, GADGET_VIEW_DETAIL } gadget_view_t;
+typedef enum { GADGET_NOTE_NONE, GADGET_NOTE_OK, GADGET_NOTE_ERROR } gadget_note_kind_t;
+typedef enum {
+  GADGET_LINK_IDLE,
+  GADGET_LINK_STARTING,
+  GADGET_LINK_GREETING,
+  GADGET_LINK_UP
+} gadget_link_t;
+
+typedef struct {
+  gadget_model_t model;
+  gadget_behaviors_t behaviors;
+  gadget_hal_t hal;
+  gadget_input_queue_t inputs;
+  const char *fw;
+  /* How this device is given a pairing code, shown on the unpaired screen. */
+  const char *pair_hint;
+
+  gadget_view_t view;
+  char detail_id[GADGET_THREAD_ID_SIZE];
+  /* What the screen says it is showing. Nothing is answered until the UI reports the ask. */
+  bool shown;
+  char shown_id[GADGET_THREAD_ID_SIZE];
+  char shown_request[GADGET_REQUEST_KEY_SIZE];
+  uint64_t shown_ms;
+  int16_t scroll; /* detail body offset in steps */
+  int16_t scroll_max;
+
+  uint8_t note_kind;
+  char note[GADGET_NOTE_SIZE];
+  uint64_t note_until_ms;
+
+  char url[GADGET_URL_SIZE];
+  char token[GADGET_TOKEN_SIZE];
+  gadget_link_t link;
+  bool update_required;
+  int32_t server_version;
+  uint8_t attempt;
+  uint64_t retry_at_ms;
+  uint64_t link_started_ms;
+  uint64_t last_rx_ms;
+  int32_t next_command_id;
+
+  struct {
+    uint64_t since_ms;
+    bool down, held, ignore;
+  } keys[GADGET_IN_COUNT];
+  uint64_t interact_until_ms;
+  uint64_t last_activity_ms; /* input or fresh attention, for the screen's power */
+  uint8_t screen_power;
+
+  int reported_battery;
+  int reported_charging;
+
+  char rx[GADGET_MAX_FRAME_BYTES + 1];
+  char tx[GADGET_TX_SIZE];
+} gadget_app_t;
+
+/* Reads the stored URL and token; with both it starts connecting on the first tick. */
+void gadget_app_init(gadget_app_t *app, const gadget_hal_t *hal, const char *fw);
+void gadget_app_set_url(gadget_app_t *app, const char *url);
+/* Trades a pairing code for a token over HTTP (blocking) and stores it. */
+bool gadget_app_pair(gadget_app_t *app, const char *code, const char *name);
+void gadget_app_tick(gadget_app_t *app);
+
+/* The thread on the detail screen, or NULL. */
+gadget_row_t *gadget_app_detail_row(gadget_app_t *app);
+/* The UI calls this once the detail screen for `row` is drawn, with how far its text scrolls.
+   An approval can only be answered for the ask reported here, after it has been up for
+   GADGET_ANSWER_ARM_MS and scrolled to its end. A board with no screen never calls it. */
+void gadget_app_ask_shown(gadget_app_t *app, const gadget_row_t *row, int scroll_max);
+void gadget_app_set_scroll(gadget_app_t *app, int scroll);
+/* Opens a thread the way a touch on its row does. */
+void gadget_app_open(gadget_app_t *app, int position);
+/* What the controls do right now, as one or two short lines. */
+void gadget_app_hint(gadget_app_t *app, char *out, size_t cap);
+
+/* Delay before reconnect number `attempt` (from 0): doubles from 1 s to 30 s, less up to a
+   quarter of jitter. */
+uint32_t gadget_backoff_ms(unsigned attempt, uint32_t random);
+
+#endif
