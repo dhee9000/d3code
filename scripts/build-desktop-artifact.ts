@@ -31,6 +31,7 @@ import {
   updateReleasePackageVersions,
 } from "./update-release-package-versions.ts";
 import { applyWebBrandAssets } from "./apply-web-brand-assets.ts";
+import { applyFlavorBrandText, flavorBrandText } from "./lib/flavor-brand-text.ts";
 import {
   BRAND_ASSET_PATHS,
   resolveWebAssetBrandForChannel,
@@ -2941,8 +2942,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         ],
       },
       protocols: [
-        // A flavor leaves these links to the official app, which is what other apps mean by them.
-        ...(BUILD_FLAVOR.official ? [{ name: "T3 Code", schemes: ["t3code", "t3code-dev"] }] : []),
+        // A flavor claims its own scheme and leaves `t3code` links to the official app.
+        BUILD_FLAVOR.official
+          ? { name: "T3 Code", schemes: ["t3code", "t3code-dev"] }
+          : { name: BUILD_FLAVOR.baseName, schemes: [BUILD_FLAVOR.linkScheme] },
         {
           name: "Web site URL",
           schemes: ["http", "https"],
@@ -2957,6 +2960,14 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           }
         : {}),
     };
+  }
+
+  if (platform === "mac" && !BUILD_FLAVOR.official) {
+    // The permission prompts macOS shows name the app that asks.
+    const { extendInfo: info } = buildConfig.mac as { extendInfo: Record<string, unknown> };
+    for (const [key, value] of Object.entries(info)) {
+      if (typeof value === "string") info[key] = flavorBrandText(value, BUILD_FLAVOR);
+    }
   }
 
   if (platform === "mac" && target === "dmg") {
@@ -2992,10 +3003,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       synopsis: "Desktop GUI for coding agents",
       maintainer: "T3 Tools <hello@t3.codes>",
       protocols: [
-        {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
-        },
+        BUILD_FLAVOR.official
+          ? { name: "T3 Code", schemes: ["t3code", "t3code-dev"] }
+          : { name: BUILD_FLAVOR.baseName, schemes: [BUILD_FLAVOR.linkScheme] },
       ],
       desktop: {
         entry: {
@@ -3190,6 +3200,7 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
   const serverStageDir = path.join(input.stageRoot, "server");
   yield* fs.makeDirectory(path.join(serverStageDir, "apps/server"), { recursive: true });
   yield* fs.copy(input.serverDistDir, path.join(serverStageDir, "apps/server/dist"));
+  if (!BUILD_FLAVOR.official) applyFlavorBrandText(serverStageDir, BUILD_FLAVOR);
 
   const sidecarDependencies = {
     ...input.runtimeExternalDependencies,
@@ -3998,6 +4009,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
   if (options.platform !== "win") {
     yield* fs.copy(distDirs.serverDist, path.join(stageAppDir, "apps/server/dist"));
+  }
+  if (!BUILD_FLAVOR.official) {
+    const renamed = applyFlavorBrandText(stageAppDir, BUILD_FLAVOR);
+    yield* Effect.log(`[desktop-artifact] Renamed ${renamed} files to ${BUILD_FLAVOR.baseName}.`);
   }
   yield* stageResourceMonitor({
     repoRoot,

@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import { desktopFlavor } from "./DesktopFlavor.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
 
 // AppImage mounts change each run; the launcher must mount the image itself.
@@ -164,7 +165,7 @@ export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment[
   environment.path.join(
     environment.baseDir,
     "bin",
-    environment.platform === "win32" ? "t3.cmd" : "t3",
+    environment.platform === "win32" ? `${desktopFlavor.cliName}.cmd` : desktopFlavor.cliName,
   );
 
 export const install = Effect.gen(function* () {
@@ -200,6 +201,14 @@ export const install = Effect.gen(function* () {
       yield* fs.writeFileString(staging, content, { mode: 0o755 });
       yield* fs.rename(staging, shimPath);
       yield* logInfo("installed t3 launcher", { shimPath });
+    }
+    // Earlier builds of a flavor wrote their launcher under the official command's name.
+    if (!desktopFlavor.official) {
+      const stale = path.join(path.dirname(shimPath), windows ? "t3.cmd" : "t3");
+      const written = yield* fs.readFileString(stale).pipe(Effect.option);
+      if (Option.isSome(written) && written.value.includes("the desktop app's bundled t3 CLI")) {
+        yield* fs.remove(stale);
+      }
     }
     return Option.some(shimPath);
   }).pipe(

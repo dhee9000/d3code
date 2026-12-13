@@ -20,6 +20,7 @@ import {
   renderUrlHandlerDesktopEntry,
   replacedVersionedAppImagePath,
 } from "./DesktopLinuxUrlHandler.ts";
+import { desktopFlavor } from "./DesktopFlavor.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 
 export interface DesktopPreReadyCommandLineReader {
@@ -172,7 +173,9 @@ export const make = Effect.gen(function* () {
               appVersion: Electron.app.getVersion(),
             }).displayName,
             execTarget,
-            scheme: ElectronProtocol.getDesktopScheme(linux.isDevelopment),
+            scheme: linux.isDevelopment
+              ? ElectronProtocol.getDesktopScheme(true)
+              : desktopFlavor.linkScheme,
             ...(iconPath === undefined ? {} : { iconPath }),
           }),
           "utf8",

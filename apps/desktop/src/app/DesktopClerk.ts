@@ -1,3 +1,4 @@
+import { toOfficialLinkScheme } from "@t3tools/shared/appFlavor";
 import { createClerkBridge } from "@clerk/electron";
 import * as NodeURL from "node:url";
 import { storage } from "@clerk/electron/storage";
@@ -124,7 +125,7 @@ export const make = Effect.gen(function* () {
     pendingSecondInstances.push(argv);
   };
   yield* electronApp.on("second-instance", (_event: unknown, argv: readonly string[]) => {
-    handleSecondInstance(argv);
+    handleSecondInstance(argv.map((argument) => toOfficialLinkScheme(argument)));
   });
   // macOS hands a launch link to open-url, which can fire before configure runs.
   const pendingOpenUrls: Array<string> = [];
@@ -133,7 +134,7 @@ export const make = Effect.gen(function* () {
     return true;
   };
   yield* electronApp.on("open-url", (event: { preventDefault: () => void }, url: string) => {
-    if (handleOpenUrl(url)) event.preventDefault();
+    if (handleOpenUrl(toOfficialLinkScheme(url))) event.preventDefault();
   });
 
   yield* Effect.acquireRelease(
@@ -222,7 +223,9 @@ export const make = Effect.gen(function* () {
         return true;
       };
       const args = yield* HostProcess.Arguments;
-      args.some((value) => startProviderAuthHandoff(value) || openAppLink(value));
+      args
+        .map((value) => toOfficialLinkScheme(value))
+        .some((value) => startProviderAuthHandoff(value) || openAppLink(value));
       const openWebLink = (url: string) => {
         if (!DesktopWebLinks.isWebLink(url)) return false;
         void runPromise(webLinks.receive(url));
