@@ -47,6 +47,25 @@ export const sha256Hex = (text: string) =>
 
 // No 0/O, 1/I/L: the code is read off one screen and typed on another.
 const PAIRING_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+// Pairing needs no login, so wrong codes from anyone on the network share one small allowance.
+const PAIRING_FAILURE_LIMIT = 10;
+const PAIRING_FAILURE_WINDOW_MS = 60_000;
+// A gadget that reconnects in a loop must not rewrite its file each time.
+const SEEN_WRITE_INTERVAL_MS = 60_000;
+
+/** Counts events over a sliding window of time. */
+export function makeRateWindow(limit: number, windowMs: number) {
+  const times: Array<number> = [];
+  return {
+    full: (nowMs: number) => {
+      while (times[0] !== undefined && times[0] <= nowMs - windowMs) times.shift();
+      return times.length >= limit;
+    },
+    record: (nowMs: number) => {
+      times.push(nowMs);
+    },
+  };
+}
 
 /** Paired gadgets, one JSON file each, so the fork needs no database migration of its own. */
 export class GadgetStore extends Context.Service<
@@ -58,6 +77,11 @@ export class GadgetStore extends Context.Service<
       token: string,
     ) => Effect.Effect<Option.Option<StoredGadget>, GadgetError>;
     readonly write: (gadget: StoredGadget) => Effect.Effect<StoredGadget, GadgetError>;
+    /** Records that the gadget connected and what it says it is. */
+    readonly markSeen: (
+      id: GadgetId,
+      seen: Pick<StoredGadget, "board" | "firmware">,
+    ) => Effect.Effect<void, GadgetError>;
     readonly remove: (id: GadgetId) => Effect.Effect<void, GadgetError>;
     /** A short-lived code the owner reads off Settings and gives to one gadget. */
     readonly createPairingCode: Effect.Effect<GadgetPairingCode>;
@@ -88,6 +112,7 @@ export const layer = Layer.effect(
     const pairingCodes = new Map<string, number>();
     const nowMs = Effect.map(DateTime.now, DateTime.toEpochMillis);
     const writes = yield* Semaphore.make(1);
+    const pairingFailures = makeRateWindow(PAIRING_FAILURE_LIMIT, PAIRING_FAILURE_WINDOW_MS);
     // Every socket upgrade looks a token up; the files change only from Settings.
     let cache: ReadonlyArray<StoredGadget> | null = null;
 
@@ -122,9 +147,7 @@ export const layer = Layer.effect(
       return gadget;
     });
 
-    const write: GadgetStore["Service"]["write"] = Effect.fn("GadgetStore.write")(function* (
-      gadget,
-    ) {
+    const save = Effect.fn("GadgetStore.save")(function* (gadget: StoredGadget) {
       yield* encodeGadget(gadget).pipe(
         Effect.flatMap((contents) =>
           writeFileStringAtomically({ filePath: filePath(gadget.id), contents }),
@@ -136,7 +159,31 @@ export const layer = Layer.effect(
       );
       cache = null;
       return gadget;
-    }, writes.withPermits(1));
+    });
+    const write: GadgetStore["Service"]["write"] = (gadget) =>
+      save(gadget).pipe(writes.withPermits(1));
+
+    // Read and written under one permit, so it cannot undo a change made in Settings meanwhile.
+    const markSeen: GadgetStore["Service"]["markSeen"] = Effect.fn("GadgetStore.markSeen")(
+      function* (id, seen) {
+        const gadget = yield* get(id);
+        const now = yield* DateTime.now;
+        const lastSeen =
+          gadget.lastSeenAt === null
+            ? Option.none()
+            : Option.map(DateTime.make(gadget.lastSeenAt), DateTime.toEpochMillis);
+        if (
+          gadget.board === seen.board &&
+          gadget.firmware === seen.firmware &&
+          Option.isSome(lastSeen) &&
+          DateTime.toEpochMillis(now) - lastSeen.value < SEEN_WRITE_INTERVAL_MS
+        ) {
+          return;
+        }
+        yield* save({ ...gadget, ...seen, lastSeenAt: DateTime.formatIso(now) });
+      },
+      writes.withPermits(1),
+    );
 
     const createPairingCode = Effect.gen(function* () {
       const now = yield* nowMs;
@@ -157,11 +204,20 @@ export const layer = Layer.effect(
     }).pipe(Effect.withSpan("GadgetStore.createPairingCode"));
 
     const pair: GadgetStore["Service"]["pair"] = Effect.fn("GadgetStore.pair")(function* (request) {
+      const now = yield* nowMs;
+      // Checked before the code is looked at: while guesses are refused, so is the right code.
+      if (pairingFailures.full(now)) {
+        return yield* new GadgetError({
+          reason: "forbidden",
+          message: "Too many wrong pairing codes. Wait a minute, then try again.",
+        });
+      }
       const code = request.code.trim().toUpperCase();
       const expiresAt = pairingCodes.get(code);
       // One use, whether or not it was still good.
       pairingCodes.delete(code);
-      if (expiresAt === undefined || expiresAt <= (yield* nowMs)) {
+      if (expiresAt === undefined || expiresAt <= now) {
+        pairingFailures.record(now);
         return yield* new GadgetError({
           reason: "invalid",
           message: "This pairing code is wrong or has expired.",
@@ -193,6 +249,7 @@ export const layer = Layer.effect(
         );
       }),
       write,
+      markSeen,
       createPairingCode,
       pair,
       remove: Effect.fn("GadgetStore.remove")(function* (id) {

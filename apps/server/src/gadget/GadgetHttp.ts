@@ -164,7 +164,8 @@ export const layer = Layer.unwrap(
               : yield* gadgets.authenticate(token).pipe(Effect.orElseSucceed(() => Option.none()));
           if (Option.isNone(gadget)) return HttpServerResponse.empty({ status: 401 });
           const socket = yield* request.upgrade;
-          yield* runGadgetSocket(socket, gadgets, gadget.value).pipe(Effect.scoped);
+          // A socket that dies at any point, the handshake included, just ends its session.
+          yield* runGadgetSocket(socket, gadgets, gadget.value).pipe(Effect.scoped, Effect.ignore);
           return HttpServerResponse.empty();
         }),
       ),

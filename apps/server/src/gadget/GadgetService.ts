@@ -5,6 +5,7 @@ import {
   GADGET_PROJECT_MAX_LENGTH,
   GADGET_PROTOCOL_VERSION,
   GADGET_REQUEST_KEY_LENGTH,
+  GADGET_TEXT_MAX_LENGTH,
   GADGET_THREAD_ID_MAX_LENGTH,
   GADGET_TITLE_MAX_LENGTH,
   type Gadget,
@@ -71,6 +72,9 @@ export class GadgetService extends Context.Service<
   }
 >()("t3/gadget/GadgetService") {}
 
+// A person pressing buttons stays far under this; a stuck or hostile gadget does not.
+const COMMAND_LIMIT = 20;
+const COMMAND_WINDOW_MS = 10_000;
 // A finished thread stays on a gadget this long, then stops taking a row.
 const FINISHED_ROW_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 // Lets a burst of events for one thread settle into one read and one frame.
@@ -196,7 +200,6 @@ export const layer = Layer.effect(
     let boardLoaded = false;
 
     const nowMs = Effect.map(DateTime.now, DateTime.toEpochMillis);
-    const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
     const newCommandId = Effect.map(random.uuidV4(), (uuid) => CommandId.make(`gadget:${uuid}`));
 
     const notify = Effect.suspend(() =>
@@ -396,7 +399,7 @@ export const layer = Layer.effect(
           yield* Queue.offer(connection.outbound, {
             t: "summary",
             thread: command.thread,
-            text: summary.summary,
+            text: clipGadgetText(summary.summary, GADGET_TEXT_MAX_LENGTH),
           });
           return;
         }
@@ -416,21 +419,17 @@ export const layer = Layer.effect(
           changed: yield* Queue.sliding<void>(1),
           battery: null,
         };
-        connections.add(connection);
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            connections.delete(connection);
-            // Nobody keeps an unwatched board current, so the next gadget reloads it.
-            if (connections.size === 0) boardLoaded = false;
-          }),
+        yield* Effect.acquireRelease(
+          Effect.sync(() => connections.add(connection)),
+          () =>
+            Effect.sync(() => {
+              connections.delete(connection);
+              // Nobody keeps an unwatched board current, so the next gadget reloads it.
+              if (connections.size === 0) boardLoaded = false;
+            }),
         );
         yield* store
-          .write({
-            ...gadget,
-            lastSeenAt: yield* nowIso,
-            board: hello.board,
-            firmware: hello.fw,
-          })
+          .markSeen(gadget.id, { board: hello.board, firmware: hello.fw })
           .pipe(Effect.ignore);
         yield* Queue.offer(outbound, {
           t: "welcome",
@@ -466,13 +465,24 @@ export const layer = Layer.effect(
           Effect.forkScoped,
         );
 
+        const commands = GadgetStore.makeRateWindow(COMMAND_LIMIT, COMMAND_WINDOW_MS);
+        const admit = Effect.flatMap(nowMs, (now) => {
+          if (commands.full(now)) {
+            return Effect.fail(
+              new GadgetError({ reason: "forbidden", message: "Too many commands. Slow down." }),
+            );
+          }
+          commands.record(now);
+          return Effect.void;
+        });
         const receive: GadgetSession["receive"] = (message) => {
           if (message.t === "hello") return Effect.void;
           if (message.t === "status") {
             connection.battery = message.battery ?? null;
             return Effect.void;
           }
-          return perform(gadget, connection, message).pipe(
+          return admit.pipe(
+            Effect.andThen(perform(gadget, connection, message)),
             Effect.matchEffect({
               onSuccess: () => Queue.offer(outbound, { t: "ack", id: message.id, ok: true }),
               onFailure: (error) =>
