@@ -23,6 +23,7 @@ export type SettingsPath =
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/companion"
+  | "/settings/gadgets"
   | "/settings/appearance"
   | "/settings/chat"
   | "/settings/diffs"
@@ -126,6 +127,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
   "/settings/companion": msg("Companion"),
+  "/settings/gadgets": msg("Gadgets"),
   "/settings/archived": msg("Archive"),
 };
 
@@ -175,7 +177,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
   {
     heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: ["/settings/connections", "/settings/access", "/settings/gadgets", "/settings/secrets"],
   },
   {
     heading: msg("More"),
@@ -694,6 +696,14 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Spoken status"),
     to: "/settings/companion",
     searchTerms: [msg("speech voice read aloud announce text to speech tts rate")],
+  },
+  {
+    id: "gadgets",
+    title: msg("Companion gadgets"),
+    to: "/settings/gadgets",
+    searchTerms: [
+      msg("gadget hardware device microcontroller esp32 pair pairing code approve button display"),
+    ],
   },
   {
     id: "voice-transcription-destination",
@@ -1733,6 +1743,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/general": null,
   "/settings/voice": null,
   "/settings/companion": null,
+  "/settings/gadgets": null,
   "/settings/appearance": null,
   "/settings/chat": null,
   "/settings/diffs": null,
