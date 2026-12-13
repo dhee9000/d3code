@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- A synchronous packaging step that rewrites staged files on disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
