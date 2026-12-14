@@ -18,12 +18,13 @@ static atomic_bool configured, connected;
 
 static void on_event(void *ctx, esp_event_base_t base, int32_t id, void *data) {
   (void)ctx;
-  (void)data;
   if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
     atomic_store(&connected, true);
     ESP_LOGI(TAG, "connected");
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
-    if (atomic_exchange(&connected, false)) ESP_LOGI(TAG, "lost, rejoining");
+    /* The reason tells a wrong password (15, 204) from a network that is not there (201). */
+    ESP_LOGW(TAG, "not joined, reason %d", ((const wifi_event_sta_disconnected_t *)data)->reason);
+    atomic_store(&connected, false);
     if (atomic_load(&configured)) esp_wifi_connect();
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
     if (atomic_load(&configured)) esp_wifi_connect();
