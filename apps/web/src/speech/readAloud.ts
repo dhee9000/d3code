@@ -1,3 +1,4 @@
+import type { ReadAloudSettings } from "@t3tools/contracts";
 import { m } from "~/i18n/messages";
 import { prepareReadAloudMath } from "./readAloudMath";
 import {
@@ -74,77 +75,86 @@ const environmentReadAloud = createEnvironmentReadAloud({
 
 export const warmReadAloud = environmentReadAloud.warm;
 
+/** Speech made on the read-aloud environment, in a player that streams it as it is made. */
+export async function environmentPlayback(
+  text: string,
+  settings: ReadAloudSettings,
+  signal: AbortSignal,
+  from?: number,
+): Promise<SpeechPlayback> {
+  const speech = await environmentReadAloud.start(text, settings, signal, from);
+  const audio = new Audio();
+  // CORS mode, like the environment's API requests, so the waveform can read what plays.
+  audio.crossOrigin = "anonymous";
+  audio.src = speech.url;
+  audio.defaultPlaybackRate = audio.playbackRate = speech.rate(settings.speed);
+  // Where in the speech the element's audio starts, once a seek opened it again.
+  let opensAt = 0;
+  let done: () => void = () => {};
+  const finished = new Promise<void>((resolve, reject) => {
+    done = resolve;
+    audio.onended = () => resolve();
+    audio.onerror = () => reject(new Error("Could not play the generated speech."));
+  });
+  let timed: ReturnType<typeof speech.timedWords> | null = null;
+  // Safari cannot capture the audio element's output, so the meter follows the loudness the
+  // environment measured instead.
+  const measured = !canCapturePlayback(audio);
+  const timedWords = () => {
+    if (timed) return timed;
+    const created = speech.timedWords(
+      () => ({
+        seconds: opensAt + audio.currentTime,
+        rate: audio.playbackRate,
+        playing: !audio.paused,
+      }),
+      measured,
+    );
+    for (const type of CLOCK_EVENTS) audio.addEventListener(type, created.refresh);
+    return (timed = created);
+  };
+  return {
+    play: () => audio.play(),
+    pause: () => audio.pause(),
+    stop: () => {
+      if (timed) for (const type of CLOCK_EVENTS) audio.removeEventListener(type, timed.refresh);
+      timed?.stop();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      done();
+    },
+    finished,
+    words: (listener) => timedWords().subscribe(listener),
+    seek: (at) => {
+      const seconds = timed?.secondsAt(at);
+      if (seconds === undefined) return false;
+      if (seekable(audio, seconds - opensAt)) audio.currentTime = seconds - opensAt;
+      else {
+        // A live stream ignores seeks beyond what the browser can seek; the environment opens
+        // the audio there instead.
+        const playing = !audio.paused;
+        opensAt = seconds;
+        audio.src = speech.urlAt(seconds);
+        if (playing) void audio.play().catch(() => {});
+      }
+      timed?.refresh();
+      return true;
+    },
+    setSpeed: (speed) => {
+      audio.defaultPlaybackRate = audio.playbackRate = speech.rate(speed);
+      timed?.refresh();
+    },
+    levels: (listener) =>
+      measured ? timedWords().followLevels(listener) : playbackLevels(audio, listener),
+  };
+}
+
 export const readAloudController = createReadAloudController(
-  async (text, settings, signal, from) => {
-    if (settings.provider === "system")
-      return systemPlayback(text, settings.voice, settings.speed, settings.language);
-    const speech = await environmentReadAloud.start(text, settings, signal, from);
-    const audio = new Audio();
-    // CORS mode, like the environment's API requests, so the waveform can read what plays.
-    audio.crossOrigin = "anonymous";
-    audio.src = speech.url;
-    audio.defaultPlaybackRate = audio.playbackRate = speech.rate(settings.speed);
-    // Where in the speech the element's audio starts, once a seek opened it again.
-    let opensAt = 0;
-    let done: () => void = () => {};
-    const finished = new Promise<void>((resolve, reject) => {
-      done = resolve;
-      audio.onended = () => resolve();
-      audio.onerror = () => reject(new Error("Could not play the generated speech."));
-    });
-    let timed: ReturnType<typeof speech.timedWords> | null = null;
-    // Safari cannot capture the audio element's output, so the meter follows the loudness the
-    // environment measured instead.
-    const measured = !canCapturePlayback(audio);
-    const timedWords = () => {
-      if (timed) return timed;
-      const created = speech.timedWords(
-        () => ({
-          seconds: opensAt + audio.currentTime,
-          rate: audio.playbackRate,
-          playing: !audio.paused,
-        }),
-        measured,
-      );
-      for (const type of CLOCK_EVENTS) audio.addEventListener(type, created.refresh);
-      return (timed = created);
-    };
-    return {
-      play: () => audio.play(),
-      pause: () => audio.pause(),
-      stop: () => {
-        if (timed) for (const type of CLOCK_EVENTS) audio.removeEventListener(type, timed.refresh);
-        timed?.stop();
-        audio.pause();
-        audio.removeAttribute("src");
-        audio.load();
-        done();
-      },
-      finished,
-      words: (listener) => timedWords().subscribe(listener),
-      seek: (at) => {
-        const seconds = timed?.secondsAt(at);
-        if (seconds === undefined) return false;
-        if (seekable(audio, seconds - opensAt)) audio.currentTime = seconds - opensAt;
-        else {
-          // A live stream ignores seeks beyond what the browser can seek; the environment opens
-          // the audio there instead.
-          const playing = !audio.paused;
-          opensAt = seconds;
-          audio.src = speech.urlAt(seconds);
-          if (playing) void audio.play().catch(() => {});
-        }
-        timed?.refresh();
-        return true;
-      },
-      setSpeed: (speed) => {
-        audio.defaultPlaybackRate = audio.playbackRate = speech.rate(speed);
-        timed?.refresh();
-      },
-      levels: (listener) =>
-        measured ? timedWords().followLevels(listener) : playbackLevels(audio, listener),
-    };
-  },
+  async (text, settings, signal, from) =>
+    settings.provider === "system"
+      ? systemPlayback(text, settings.voice, settings.speed, settings.language)
+      : environmentPlayback(text, settings, signal, from),
   m,
   prepareReadAloudMath,
 );

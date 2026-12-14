@@ -6,12 +6,14 @@ import {
   HandIcon,
   LayoutGridIcon,
   MaximizeIcon,
+  MoonIcon,
   XIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
   type CompanionView,
+  setCompanionIdle,
   setCompanionMode,
   setCompanionView,
   toggleCompanionGuide,
@@ -20,6 +22,7 @@ import {
 import { isElectron } from "../../env";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { SceneCycleButton } from "./ScenePicker";
 import {
   type Controller,
   type ControllerGuideHint,
@@ -89,6 +92,16 @@ export function CompanionBar({
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {pager}
+          <SceneCycleButton />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={gt`Show idle screen`}
+            title={gt`Show idle screen`}
+            onClick={() => setCompanionIdle(true)}
+          >
+            <MoonIcon />
+          </Button>
           {controller === null ? null : (
             <Button
               size="icon"

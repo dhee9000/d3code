@@ -50,7 +50,7 @@ function AgentBlock({
   current: boolean;
   onOpen: (key: string) => void;
 }) {
-  const statusLine = useThreadStatusLine(row.thread);
+  const statusLine = useThreadStatusLine(row.thread).line;
   return (
     <li className="min-h-0 min-w-0">
       <button
@@ -221,14 +221,14 @@ export function CompanionOverview({
       {rows.length === 0 ? (
         <p
           className={cn(
-            "flex size-full items-center justify-center text-3xl text-muted-foreground",
+            "relative flex size-full items-center justify-center text-3xl text-muted-foreground",
             COMPANION_BAR_INSET,
           )}
         >{gt`No open threads.`}</p>
       ) : (
         <ul
           className={cn(
-            "grid size-full gap-2 px-2 pb-2 motion-safe:animate-step-in",
+            "relative grid size-full gap-2 px-2 pb-2 motion-safe:animate-step-in",
             COMPANION_BAR_INSET,
           )}
           style={{

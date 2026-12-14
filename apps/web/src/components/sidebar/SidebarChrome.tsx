@@ -2,6 +2,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BotIcon,
+  KanbanIcon,
   ChartNoAxesColumnIcon,
   MonitorIcon,
   SettingsIcon,
@@ -328,6 +329,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             />
           ) : null}
           <SidebarUtilityItem icon={<BotIcon />} label={gt`Bots`} onClick={handleBotsClick} />
+          <SidebarUtilityItem
+            icon={<KanbanIcon />}
+            label={gt({ context: "sidebar link to the board of threads" })`Board`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/board" });
+            }}
+          />
           <SidebarUtilityItem
             icon={<MonitorIcon />}
             label={gt`Companion view`}

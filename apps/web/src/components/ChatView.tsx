@@ -325,6 +325,7 @@ import {
   useEnvironments,
   usePrimaryEnvironment,
 } from "../state/environments";
+import { useThreadSummaryRoute } from "../home/useThreadSummaryRoute";
 import {
   resolveThreadDetailRef,
   useEnvironmentSupportsServerBrowser,
@@ -2253,12 +2254,19 @@ export default function ChatView(props: ChatViewProps) {
     threadEnvironment.statusSummary,
     "chat-view:thread-status-summary",
   );
+  const summaryRoute = useThreadSummaryRoute(activeThread ?? null);
   const readActiveThreadStatus = async () => {
     if (!activeThread) return;
+    if (summaryRoute === null) {
+      const message = gt`Thread status needs a D3 server linked to this environment.`;
+      speak(message);
+      toastManager.add({ type: "error", title: gt`Thread status`, description: message });
+      return;
+    }
     speak(gt`Checking.`);
     const result = await threadStatusSummary({
-      environmentId,
-      input: { threadId: activeThread.id },
+      environmentId: summaryRoute.rpcEnvironmentId,
+      input: summaryRoute.input,
     });
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
