@@ -1,0 +1,108 @@
+import { assert, it } from "@effect/vitest";
+import {
+  GADGET_DEFAULT_SETTINGS,
+  type GadgetBinding,
+  type GadgetCapabilities,
+  type GadgetPhase,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
+
+import * as GadgetService from "./GadgetService.ts";
+
+const entry = (id: string, phase: GadgetPhase, at: number, project = "project-1") => ({
+  projectId: ProjectId.make(project),
+  requestId: null,
+  row: { id: ThreadId.make(id), title: id, project, phase, at },
+});
+
+it("a gadget gets its followed projects' threads, the ones needing its owner first", () => {
+  const entries = [
+    entry("working", "working", 50),
+    entry("done", "done", 40),
+    entry("older-approval", "approval", 10),
+    entry("approval", "approval", 20),
+    entry("question", "input", 30),
+    entry("elsewhere", "approval", 99, "project-2"),
+  ];
+  const ids = (projectIds: ReadonlyArray<string>, limit: number) =>
+    GadgetService.selectGadgetRows(
+      entries,
+      { projectIds: projectIds.map((id) => ProjectId.make(id)) },
+      limit,
+    ).map((row) => row.id);
+  assert.deepStrictEqual(ids(["project-1"], 4), ["approval", "older-approval", "question", "done"]);
+  assert.strictEqual(ids([], 16)[0], "elsewhere");
+});
+
+it("a row carries its thread's running summary only while it is in the phase the summary describes", () => {
+  const lines = new Map([
+    [ThreadId.make("working"), { text: "Running the tests.", phase: "working" as const }],
+    [ThreadId.make("done"), { text: "Running the tests.", phase: "working" as const }],
+  ]);
+  const rows = GadgetService.selectGadgetRows(
+    [entry("working", "working", 50), entry("done", "done", 40)],
+    { projectIds: [] },
+    16,
+    lines,
+  );
+  assert.deepStrictEqual(
+    rows.map((row) => [row.id, row.line]),
+    [
+      ["done", undefined],
+      ["working", "Running the tests."],
+    ],
+  );
+});
+
+it("text is cut by character, never through one", () => {
+  assert.strictEqual(GadgetService.clipGadgetText("  a\n b  ", 10), "a b");
+  assert.strictEqual(GadgetService.clipGadgetText("😀😀😀😀", 3), "😀😀…");
+});
+
+it("settings are refused when they bind a control or gesture the gadget does not have", () => {
+  const caps: GadgetCapabilities = {
+    display: null,
+    rows: 4,
+    led: true,
+    haptic: false,
+    mic: false,
+    speaker: false,
+    controls: [
+      { id: 9, kind: "button", label: "Boot" },
+      { id: 2, kind: "dial", label: "Dial" },
+    ],
+  };
+  const refuse = (binds: ReadonlyArray<GadgetBinding>, known: GadgetCapabilities | null = caps) =>
+    GadgetService.refuseGadgetSettings({ ...GADGET_DEFAULT_SETTINGS, binds }, known);
+  assert.isNull(refuse([]));
+  assert.isNull(
+    refuse([
+      { c: 9, g: "triple", a: "decline" },
+      { c: 2, g: "cw", a: "down" },
+    ]),
+  );
+  assert.isNotNull(refuse([{ c: 7, g: "tap", a: "ok" }]));
+  assert.isNotNull(refuse([{ c: 2, g: "hold", a: "approve" }]));
+  // One gesture may do two things, as a hold both approves and stops, but not the same thing twice.
+  assert.isNull(
+    refuse([
+      { c: 9, g: "hold", a: "approve" },
+      { c: 9, g: "hold", a: "stop" },
+    ]),
+  );
+  assert.isNotNull(
+    refuse([
+      { c: 9, g: "tap", a: "ok" },
+      { c: 9, g: "tap", a: "ok" },
+    ]),
+  );
+  // Firmware from before settings reports no controls and cannot turn its screen.
+  const { controls: _controls, ...old } = caps;
+  assert.isNotNull(refuse([{ c: 9, g: "tap", a: "ok" }], old));
+  assert.isNotNull(
+    GadgetService.refuseGadgetSettings({ ...GADGET_DEFAULT_SETTINGS, rotation: 1 }, old),
+  );
+  // Nothing is known about a gadget that has never connected.
+  assert.isNull(refuse([{ c: 7, g: "tap", a: "ok" }], null));
+});

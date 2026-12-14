@@ -1,0 +1,14 @@
+menu "Gadget"
+
+    config GADGET_LIGHT_SLEEP
+        bool "Sleep between ticks while the screen is off"
+        default n
+        select PM_ENABLE
+        select FREERTOS_USE_TICKLESS_IDLE
+        help
+            Lets the chip enter automatic light sleep, with the Wi-Fi modem asleep between
+            beacons, whenever the screen is off and no USB host is attached. The serial
+            console and the backlight's PWM both stop in light sleep, which is why those two
+            hold it off. Off until a board with a battery needs it.
+
+endmenu

@@ -1,0 +1,6 @@
+set(GADGET_IDF_TARGET esp32s3)
+set(GADGET_SDKCONFIG sdkconfig.flash-16mb sdkconfig.psram-octal)
+set(GADGET_PANEL co5300)
+set(GADGET_TOUCH cst9217)
+set(GADGET_POWER axp2101)
+set(GADGET_DRIVERS i2c expander)
