@@ -1,7 +1,9 @@
 import { buildAppFlavor, OFFICIAL_APP_FLAVOR_ID } from "@t3tools/shared/appFlavor";
 import type { SVGProps } from "react";
 
-const LETTER_T = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
+// Closed with Z alone, not the last H: a flavor's build swaps the usual spelling of this path for
+// its own letter (scripts/lib/flavor-brand-text.ts), and this one has to stay the official T.
+const LETTER_T = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93Z";
 // A flavor's own first letter, drawn to the T's height and weight.
 const LETTER_D =
   "M17 37H38.5C53.5 37 63 48 63 65C63 82 53.5 93 38.5 93H17V37ZM29.96 47.56V82.44H37.8C45.6 82.44 50 76.2 50 65C50 53.8 45.6 47.56 37.8 47.56H29.96Z";
