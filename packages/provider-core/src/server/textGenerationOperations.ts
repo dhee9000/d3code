@@ -158,9 +158,7 @@ const displayText = (raw: string, maxLength: number) => {
  * The model's display as the wire catalog: blocks that carry nothing are dropped, counts and
  * lengths are clamped, and a display without a headline is no display.
  */
-export function companionDisplayFromModel(
-  model: ThreadStatusDisplayOutput,
-): CompanionDisplay | undefined {
+function companionDisplayFromModel(model: ThreadStatusDisplayOutput): CompanionDisplay | undefined {
   const headline = displayText(model.headline, 80);
   if (headline === "") return undefined;
   const blocks = model.blocks.flatMap((block): ReadonlyArray<CompanionDisplayBlock> => {

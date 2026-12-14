@@ -10,7 +10,7 @@ import {
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
-export const SCENE_NAMES = {
+const SCENE_NAMES = {
   blueprint: msg({ context: "name of an animated backdrop: drafting marks" })`Blueprint`,
   rainfall: msg({ context: "name of an animated backdrop: falling rain" })`Rainfall`,
   tidepool: msg({ context: "name of an animated backdrop: drifting waves" })`Tidepool`,

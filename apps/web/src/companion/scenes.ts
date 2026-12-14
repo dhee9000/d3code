@@ -48,7 +48,7 @@ export interface SceneInputs {
 }
 
 /** Keeps a tick to a few hundred `fillText` calls on the largest window. */
-export const SCENE_MAX_GLYPHS = 320;
+const SCENE_MAX_GLYPHS = 320;
 const MAX_PARTICLES = 220;
 
 export const EMPTY_SCENE: SceneState = { tick: 0, particles: [], glyphs: [] };
