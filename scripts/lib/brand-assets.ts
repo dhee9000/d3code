@@ -27,6 +27,18 @@ export const BRAND_ASSET_PATHS = {
   nightlyWebIcon192Png: "assets/nightly/nightly-web-icon-192x192.png",
   nightlyWebIcon512Png: "assets/nightly/nightly-web-icon-512x512.png",
 
+  d3IconComposerProject: "assets/d3/app-icon.icon",
+  d3IosIconPng: "assets/d3/d3-ios-1024.png",
+  d3MacIconPng: "assets/d3/d3-macos-1024.png",
+  d3LinuxIconPng: "assets/d3/d3-universal-1024.png",
+  d3WindowsIconIco: "assets/d3/d3-windows.ico",
+  d3WebFaviconIco: "assets/d3/d3-web-favicon.ico",
+  d3WebFavicon16Png: "assets/d3/d3-web-favicon-16x16.png",
+  d3WebFavicon32Png: "assets/d3/d3-web-favicon-32x32.png",
+  d3WebAppleTouchIconPng: "assets/d3/d3-web-apple-touch-180.png",
+  d3WebIcon192Png: "assets/d3/d3-web-icon-192x192.png",
+  d3WebIcon512Png: "assets/d3/d3-web-icon-512x512.png",
+
   developmentDesktopIconPng: "assets/dev/blueprint-macos-1024.png",
   developmentWindowsIconIco: "assets/dev/blueprint-windows.ico",
   developmentWebFaviconIco: "assets/dev/blueprint-web-favicon.ico",
@@ -37,7 +49,7 @@ export const BRAND_ASSET_PATHS = {
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
 } as const;
 
-export type WebAssetBrand = "development" | "nightly" | "production";
+export type WebAssetBrand = "development" | "nightly" | "production" | "d3";
 
 export const WEB_ASSET_CHANNELS = ["latest", "nightly"] as const;
 
@@ -85,6 +97,14 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
     appleTouchIconPng: BRAND_ASSET_PATHS.productionWebAppleTouchIconPng,
     icon192Png: BRAND_ASSET_PATHS.productionWebIcon192Png,
     icon512Png: BRAND_ASSET_PATHS.productionWebIcon512Png,
+  },
+  d3: {
+    faviconIco: BRAND_ASSET_PATHS.d3WebFaviconIco,
+    favicon16Png: BRAND_ASSET_PATHS.d3WebFavicon16Png,
+    favicon32Png: BRAND_ASSET_PATHS.d3WebFavicon32Png,
+    appleTouchIconPng: BRAND_ASSET_PATHS.d3WebAppleTouchIconPng,
+    icon192Png: BRAND_ASSET_PATHS.d3WebIcon192Png,
+    icon512Png: BRAND_ASSET_PATHS.d3WebIcon512Png,
   },
 } as const satisfies Record<WebAssetBrand, Record<keyof typeof WEB_ICON_TARGET_FILENAMES, string>>;
 
