@@ -2,14 +2,17 @@
 import * as NodeCrypto from "node:crypto";
 
 import {
+  GADGET_DEFAULT_SETTINGS,
   GADGET_PAIRING_CODE_LENGTH,
   GADGET_PAIRING_CODE_TTL_MS,
+  GadgetCapabilities,
   GadgetError,
   GadgetId,
   type GadgetPairRequest,
   type GadgetPairResult,
   type GadgetPairingCode,
   GadgetPermissions,
+  GadgetSettings,
   ProjectId,
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -39,8 +42,24 @@ export const StoredGadget = Schema.Struct({
   lastSeenAt: Schema.NullOr(Schema.String),
   board: Schema.NullOr(Schema.String),
   firmware: Schema.NullOr(Schema.String),
+  // Kept loose: settings written by another version must never make a paired gadget unreadable.
+  settings: Schema.optionalKey(Schema.Unknown),
+  caps: Schema.optionalKey(Schema.Unknown),
 });
 export type StoredGadget = typeof StoredGadget.Type;
+
+const decodeSettings = Schema.decodeUnknownOption(GadgetSettings);
+const decodeCapabilities = Schema.decodeUnknownOption(GadgetCapabilities);
+
+/** The gadget's settings, or the defaults when it has none this version can read. */
+export const settingsOf = (gadget: Pick<StoredGadget, "settings">): GadgetSettings =>
+  Option.getOrElse(decodeSettings(gadget.settings), () => GADGET_DEFAULT_SETTINGS);
+
+/** What the gadget said it has when it last connected, or null before it ever has. */
+export const capabilitiesOf = (gadget: Pick<StoredGadget, "caps">): GadgetCapabilities | null =>
+  Option.getOrNull(decodeCapabilities(gadget.caps));
+
+const fingerprint = (value: unknown) => JSON.stringify(value) ?? "";
 
 export const sha256Hex = (text: string) =>
   NodeCrypto.createHash("sha256").update(text).digest("hex");
@@ -80,7 +99,7 @@ export class GadgetStore extends Context.Service<
     /** Records that the gadget connected and what it says it is. */
     readonly markSeen: (
       id: GadgetId,
-      seen: Pick<StoredGadget, "board" | "firmware">,
+      seen: Pick<StoredGadget, "board" | "firmware"> & { readonly caps?: GadgetCapabilities },
     ) => Effect.Effect<void, GadgetError>;
     readonly remove: (id: GadgetId) => Effect.Effect<void, GadgetError>;
     /** A short-lived code the owner reads off Settings and gives to one gadget. */
@@ -175,6 +194,7 @@ export const layer = Layer.effect(
         if (
           gadget.board === seen.board &&
           gadget.firmware === seen.firmware &&
+          (seen.caps === undefined || fingerprint(gadget.caps) === fingerprint(seen.caps)) &&
           Option.isSome(lastSeen) &&
           DateTime.toEpochMillis(now) - lastSeen.value < SEEN_WRITE_INTERVAL_MS
         ) {

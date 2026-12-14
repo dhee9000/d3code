@@ -702,7 +702,9 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Companion gadgets"),
     to: "/settings/gadgets",
     searchTerms: [
-      msg("gadget hardware device microcontroller esp32 pair pairing code approve button display"),
+      msg(
+        "gadget hardware device microcontroller esp32 pair pairing code approve button display orientation rotate horizontal vertical brightness light led color colour theme double press hold debounce",
+      ),
     ],
   },
   {

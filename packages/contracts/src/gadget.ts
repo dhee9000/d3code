@@ -28,6 +28,15 @@ export const GADGET_TITLE_MAX_LENGTH = 48;
 export const GADGET_PROJECT_MAX_LENGTH = 24;
 export const GADGET_ASK_MAX_LENGTH = 400;
 export const GADGET_LINE_MAX_LENGTH = 160;
+export const GADGET_MAX_CONTROLS = 8;
+export const GADGET_CONTROL_LABEL_MAX_LENGTH = 16;
+export const GADGET_MAX_BINDINGS = 24;
+export const GADGET_MULTI_MS_MIN = 150;
+export const GADGET_MULTI_MS_MAX = 600;
+export const GADGET_HOLD_MS_MIN = 350;
+export const GADGET_HOLD_MS_MAX = 1500;
+export const GADGET_DEBOUNCE_MS_MIN = 5;
+export const GADGET_DEBOUNCE_MS_MAX = 80;
 export const GADGET_TEXT_MAX_LENGTH = 600;
 export const GADGET_PAIRING_CODE_LENGTH = 8;
 export const GADGET_PAIRING_CODE_TTL_MS = 5 * 60 * 1000;
@@ -51,6 +60,127 @@ export const GadgetDisplay = Schema.Struct({
   round: Schema.optionalKey(Schema.Boolean),
 });
 
+/** What a press can be made to do. `none` unbinds a gesture. */
+export const GadgetAction = Schema.Literals([
+  "none",
+  "up",
+  "down",
+  "left",
+  "right",
+  "ok",
+  "back",
+  "talk",
+  "approve",
+  "decline",
+  "stop",
+  "sleep",
+]);
+export type GadgetAction = typeof GadgetAction.Type;
+
+/** How a control was used. A dial only turns; a button does the rest. */
+export const GadgetGesture = Schema.Literals(["tap", "double", "triple", "hold", "cw", "ccw"]);
+export type GadgetGesture = typeof GadgetGesture.Type;
+
+export const GadgetControlKind = Schema.Literals(["button", "dial"]);
+export type GadgetControlKind = typeof GadgetControlKind.Type;
+
+/** The gestures each kind of control can make. */
+export const GADGET_GESTURES_BY_CONTROL_KIND: Record<
+  GadgetControlKind,
+  ReadonlyArray<GadgetGesture>
+> = {
+  button: ["tap", "double", "triple", "hold"],
+  dial: ["cw", "ccw"],
+};
+
+export const GadgetControl = Schema.Struct({
+  /** The firmware's number for the control, stable for a board. */
+  id: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })),
+  kind: GadgetControlKind,
+  label: Schema.String.check(Schema.isMaxLength(GADGET_CONTROL_LABEL_MAX_LENGTH)),
+});
+export type GadgetControl = typeof GadgetControl.Type;
+
+export const GadgetBinding = Schema.Struct({
+  c: GadgetControl.fields.id,
+  g: GadgetGesture,
+  a: GadgetAction,
+});
+export type GadgetBinding = typeof GadgetBinding.Type;
+
+/** Six hex digits, red first, no hash. */
+export const GadgetColor = Schema.String.check(Schema.isPattern(/^[0-9a-f]{6}$/));
+
+/** One colour per thing the gadget signals, used by its light and its screen alike. */
+export const GadgetColors = Schema.Struct({
+  working: GadgetColor,
+  approval: GadgetColor,
+  input: GadgetColor,
+  done: GadgetColor,
+  failed: GadgetColor,
+  offline: GadgetColor,
+  unpaired: GadgetColor,
+});
+export type GadgetColors = typeof GadgetColors.Type;
+
+export const GadgetLedShow = Schema.Literals(["off", "attention", "all"]);
+export const GadgetLedPattern = Schema.Literals(["solid", "breathe", "blink"]);
+
+const Percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
+
+/**
+ * How one gadget looks and answers to its owner's hands. The server keeps it and sends it whole;
+ * the gadget keeps the last one it was sent so a restart looks the same.
+ */
+export const GadgetSettings = Schema.Struct({
+  /** Quarter turns clockwise from the way the board was built to be held. */
+  rotation: Schema.Literals([0, 1, 2, 3]),
+  /** Screen brightness in percent while it is awake. */
+  screen: Percent.check(Schema.isGreaterThanOrEqualTo(5)),
+  led: Schema.Struct({
+    brightness: Percent,
+    /** `attention` lights only for what needs the owner or just finished; `all` also shows work. */
+    show: GadgetLedShow,
+    /** How it draws attention. */
+    pattern: GadgetLedPattern,
+  }),
+  colors: GadgetColors,
+  press: Schema.Struct({
+    /** Longest gap between presses that still count as one double or triple press. */
+    multiMs: Schema.Int.check(
+      Schema.isBetween({ minimum: GADGET_MULTI_MS_MIN, maximum: GADGET_MULTI_MS_MAX }),
+    ),
+    /** How long a button is held before it counts as a hold. */
+    holdMs: Schema.Int.check(
+      Schema.isBetween({ minimum: GADGET_HOLD_MS_MIN, maximum: GADGET_HOLD_MS_MAX }),
+    ),
+    /** Changes shorter than this are contact bounce and are ignored. */
+    debounceMs: Schema.Int.check(
+      Schema.isBetween({ minimum: GADGET_DEBOUNCE_MS_MIN, maximum: GADGET_DEBOUNCE_MS_MAX }),
+    ),
+  }),
+  /** Replaces the board's own bindings when not empty. */
+  binds: Schema.Array(GadgetBinding).check(Schema.isMaxLength(GADGET_MAX_BINDINGS)),
+});
+export type GadgetSettings = typeof GadgetSettings.Type;
+
+export const GADGET_DEFAULT_SETTINGS: GadgetSettings = {
+  rotation: 0,
+  screen: 100,
+  led: { brightness: 60, show: "attention", pattern: "breathe" },
+  colors: {
+    working: "3b9dff",
+    approval: "ffb000",
+    input: "a674ff",
+    done: "2ecc71",
+    failed: "ff5a52",
+    offline: "5b6370",
+    unpaired: "f2f4f7",
+  },
+  press: { multiMs: 300, holdMs: 600, debounceMs: 20 },
+  binds: [],
+};
+
 /** What the gadget has. The server sends nothing a gadget cannot show, play or act on. */
 export const GadgetCapabilities = Schema.Struct({
   /** Null for a gadget with no screen. */
@@ -61,6 +191,16 @@ export const GadgetCapabilities = Schema.Struct({
   haptic: Schema.Boolean,
   mic: Schema.Boolean,
   speaker: Schema.Boolean,
+  /** The screen can turn in quarter turns. Absent on firmware that cannot. */
+  rotate: Schema.optionalKey(Schema.Boolean),
+  /** Its buttons and dials, so Settings can offer bindings for what is really there. */
+  controls: Schema.optionalKey(
+    Schema.Array(GadgetControl).check(Schema.isMaxLength(GADGET_MAX_CONTROLS)),
+  ),
+  /** What each control does before the owner changes anything. */
+  binds: Schema.optionalKey(
+    Schema.Array(GadgetBinding).check(Schema.isMaxLength(GADGET_MAX_BINDINGS)),
+  ),
 });
 export type GadgetCapabilities = typeof GadgetCapabilities.Type;
 
@@ -151,6 +291,8 @@ export const GadgetServerMessage = Schema.Union([
     v: Schema.Int,
   }),
   /** A thread to show or update. One frame per thread keeps every frame inside the buffer. */
+  /** Follows `welcome`, and again whenever the owner changes a setting. */
+  Schema.Struct({ t: Schema.Literal("config"), ...GadgetSettings.fields }),
   Schema.Struct({ t: Schema.Literal("thread"), row: GadgetThreadRow }),
   Schema.Struct({ t: Schema.Literal("gone"), id: ThreadId }),
   Schema.Struct({
@@ -178,6 +320,9 @@ export const Gadget = Schema.Struct({
   firmware: Schema.NullOr(ShortText),
   connected: Schema.Boolean,
   battery: Schema.NullOr(Schema.Int),
+  settings: GadgetSettings,
+  /** From its last hello; null until it has connected once. */
+  caps: Schema.NullOr(GadgetCapabilities),
 });
 export type Gadget = typeof Gadget.Type;
 
@@ -210,6 +355,7 @@ export const GadgetUpdateInput = Schema.Struct({
   name: Schema.optionalKey(GadgetName),
   permissions: Schema.optionalKey(GadgetPermissions),
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
+  settings: Schema.optionalKey(GadgetSettings),
 });
 export type GadgetUpdateInput = typeof GadgetUpdateInput.Type;
 

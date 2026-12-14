@@ -15943,7 +15943,16 @@
   "e05df18a60c4310e": "Política compartida",
   "1a242d5421628927": "Controla si el trabajo en segundo plano puede ejecutarse cuando vence un intervalo suscrito.",
   "77fdf9a4e5c0285d": "Actualiza en segundo plano el estado de las ramas remotas.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de estado de los proveedores",
   "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
   "4105164e21ea3baf": "Monitor de energía del host",
@@ -23512,7 +23521,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " subagent running"], "other": [["count"], " subagents running"] }
+      {
+        "one": [["count"], " subagent running"],
+        "other": [["count"], " subagents running"]
+      }
     ]
   ],
   "d9923c1b9b9b32f5": "Move",
@@ -23619,7 +23631,14 @@
   "569603544cd8888c": [
     "Para el simulador, ejecuta",
     " ",
-    { "t": "code", "i": 1, "c": { "i": 2, "v": "v" } }
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
   ],
   "c99799f32637c7c3": "Código nuevo",
   "e5d9ea3cf719e3f3": "Cambiar el nombre del gadget",
@@ -23637,5 +23656,68 @@
   "321253cf493aac79": "Conecta un entorno para gestionar sus gadgets.",
   "7d9beea2ae68cf23": "Gadgets",
   "ab2d697e7dc969f0": "Gadgets complementarios",
-  "8d8ffbb237d5c711": "gadget hardware dispositivo microcontrolador esp32 emparejar código de emparejamiento aprobar botón pantalla"
+  "165e45fdc634d43f": "Tiene una pregunta",
+  "ce7a4e632c42c682": "Terminado",
+  "81ec245bc21107c8": "Falló",
+  "e2175250f61fd76e": "Sin conexión",
+  "692d4035a0873cb8": "Sin emparejar",
+  "34ed59d62d9c4465": "Más fácil de distinguir",
+  "f480c00205a1fe7b": "Cálido, para la noche",
+  "4516de62c67df059": "Solo cuando algo te necesita",
+  "c61010e912eb1288": "También mientras los hilos trabajan",
+  "809a4d2f9314b6cf": "Apagada",
+  "f75dbad5c9703eea": "Respirar",
+  "6b2d77fcacfb1b1a": "Parpadear",
+  "e325aef2cc58c7fe": "Fija",
+  "6a9ec2835bd5c989": "Izquierda",
+  "e06a4523b79f2700": "Derecha",
+  "4b388dad3737ea8f": "Abrir o seleccionar",
+  "c2abbfb8d073e4ed": "Aprobar",
+  "6da88f66077dd9dd": "Rechazar",
+  "2b8b1f5b2502bc2e": "Detener el hilo",
+  "af9bccf9c9bf36b6": "Hablar",
+  "d5f9006c11150a74": "Apagar la pantalla",
+  "061f998677c18bf0": "Pulsar",
+  "56d398cdfe4d9e9f": "Pulsar tres veces",
+  "38b75766ee205b94": "Mantener",
+  "7995279f6b7c0d32": "Girar a la derecha",
+  "09188028716edc31": "Girar a la izquierda",
+  "ffbd740ab36c1f3d": ["Color de ", ["label"], ": #", ["value"]],
+  "44b9ef1a72f4f94c": ["Color de ", ["label"], " en hexadecimal"],
+  "6dc9d6e02d1dcb39": "Vista previa del gadget con estos ajustes",
+  "78c4c262f1d16f64": "Nada",
+  "38b9653646d9f760": [["label"], ": ", ["summary"]],
+  "1242ee8716274269": "Personalizado",
+  "b4b057e3e0492758": "Hacia qué lado sostienes o colocas el gadget.",
+  "91487dd1caaadaac": "Brillo de la pantalla",
+  "34706a18dba50966": "Brillo de la luz",
+  "93003b8b0666d70d": "Cuándo se enciende la luz",
+  "6331e77eda4bdc63": "Cómo llama tu atención",
+  "21851f085c6e2ee4": "Apunta a la vista previa para verla moverse.",
+  "08af4610336fdc43": "Tema de colores",
+  "0bd0b37712c2e586": "La luz y la pantalla usan estos colores.",
+  "1cf9f25d8d939ad2": "Ningún botón recorre la lista de hilos ni abre un hilo. Sin pantalla táctil, el gadget solo se puede mirar.",
+  "a42a7856356ceb73": "Ningún botón abre un hilo. Sin pantalla táctil, no se pueden responder solicitudes desde el gadget.",
+  "706ac59043b9d600": "Ningún botón recorre la lista de hilos. Sin pantalla táctil, solo se puede abrir el primer hilo.",
+  "77ecd85cb07c80ab": "Velocidad de pulsación doble y triple",
+  "1241533133dac149": "La pausa más larga entre pulsaciones que aún cuenta como un solo gesto. Más larga es más fácil de acertar y hace que una pulsación simple responda más tarde.",
+  "438aadb41859ad6a": "Tiempo de pulsación larga",
+  "f8a5e563ffb489e8": "Cuánto tiempo se mantiene pulsado un botón antes de contar como pulsación larga.",
+  "6672c98e37896ea2": "Filtro de rebote",
+  "f5d01fdaf8a4dfd2": "Súbelo si una pulsación a veces cuenta como dos. Bájalo si se pierden pulsaciones rápidas.",
+  "f3a169f6fc98a94d": "Vertical",
+  "4181db438e0294b6": "Horizontal",
+  "6415bb966f898f77": "Vertical, del revés",
+  "bc5125d1ba16fca9": "Horizontal, del revés",
+  "2ea4e95616c4c9ad": "Un gesto puede hacer más de una cosa. El gadget hace la que corresponde a la pantalla en la que está.",
+  "52603b09c5cd3a82": "Pantalla, luz y botones",
+  "e93ce08684aeeecd": "Estos ajustes aparecen cuando el gadget se ha conectado una vez.",
+  "f7dc51ac9114f0c4": "Pantalla",
+  "8d4b63227d9f1767": "Luz y colores",
+  "11fca66161ec3a6f": "Colores",
+  "28a2f7b37cc6fad8": "Restablecer colores",
+  "6e48cb81367e8195": "Botones",
+  "4b41dce097d2075b": "Restablecer los valores de la placa",
+  "eef43b30594eabf6": "Sea cual sea el gesto que asignes a Aprobar, para aprobar la solicitud debe estar abierta en la pantalla del gadget y hay que mantener pulsado.",
+  "ea9a28dc5791f43b": "gadget hardware dispositivo microcontrolador esp32 emparejar código de emparejamiento aprobar botón pantalla orientación girar horizontal vertical brillo luz led color tema doble pulsación mantener rebote"
 }

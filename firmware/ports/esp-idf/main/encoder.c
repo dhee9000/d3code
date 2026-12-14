@@ -9,12 +9,12 @@
 #define GLITCH_NS 1000
 
 static struct {
-  gadget_controls_t controls;
+  gadget_controls_t *controls;
   pcnt_unit_handle_t unit;
   int pending;
 } encoder;
 
-void encoder_start(const gadget_board_t *board) {
+void encoder_start(gadget_controls_t *controls) {
   const pcnt_unit_config_t unit = {.high_limit = COUNT_LIMIT, .low_limit = -COUNT_LIMIT};
   const pcnt_glitch_filter_config_t filter = {.max_glitch_ns = GLITCH_NS};
   const pcnt_chan_config_t a = {
@@ -26,7 +26,7 @@ void encoder_start(const gadget_board_t *board) {
       .level_gpio_num = GADGET_PIN_ENCODER_A,
   };
   pcnt_channel_handle_t channel_a = NULL, channel_b = NULL;
-  gadget_controls_init(&encoder.controls, board);
+  encoder.controls = controls;
   ESP_ERROR_CHECK(pcnt_new_unit(&unit, &encoder.unit));
   ESP_ERROR_CHECK(pcnt_unit_set_glitch_filter(encoder.unit, &filter));
   ESP_ERROR_CHECK(pcnt_new_channel(encoder.unit, &a, &channel_a));
@@ -53,7 +53,7 @@ static void poll(void *ctx, gadget_input_queue_t *queue, uint64_t now_ms) {
   encoder.pending += count;
   int detents = encoder.pending / GADGET_ENCODER_COUNTS_PER_DETENT;
   encoder.pending -= detents * GADGET_ENCODER_COUNTS_PER_DETENT;
-  gadget_controls_turn(&encoder.controls, queue, GADGET_PIN_ENCODER_A, detents);
+  gadget_controls_turn(encoder.controls, queue, GADGET_PIN_ENCODER_A, detents);
 }
 
 const gadget_input_source_t port_encoder = {NULL, poll};

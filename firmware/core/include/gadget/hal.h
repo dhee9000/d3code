@@ -51,6 +51,8 @@ typedef enum { GADGET_EDGE_PRESS, GADGET_EDGE_HOLD, GADGET_EDGE_RELEASE } gadget
 typedef struct {
   uint8_t input;
   uint8_t edge;
+  /* The gesture that was read as this input (a gadget_control_kind_t), or 0 for anything else. */
+  uint8_t gesture;
 } gadget_input_event_t;
 
 #define GADGET_INPUT_QUEUE_SIZE 16
@@ -66,6 +68,8 @@ typedef struct {
 bool gadget_input_push(gadget_input_queue_t *queue, gadget_input_t input, gadget_edge_t edge);
 /* A press and its release, for controls with no held state (a touch button, an encoder detent). */
 bool gadget_input_click(gadget_input_queue_t *queue, gadget_input_t input);
+/* The same, for a click the gadget read out of a gesture: a tap, a double press, a hold. */
+bool gadget_input_gesture(gadget_input_queue_t *queue, gadget_input_t input, uint8_t gesture);
 bool gadget_input_pop(gadget_input_queue_t *queue, gadget_input_event_t *out);
 
 /* Something that produces logical input: the board's own controls, a touch layer, and later a
@@ -90,7 +94,8 @@ typedef enum {
   GADGET_CONTROL_DOUBLE_TAP,
   GADGET_CONTROL_LONG,
   GADGET_CONTROL_TURN_CW, /* one click per encoder detent */
-  GADGET_CONTROL_TURN_CCW
+  GADGET_CONTROL_TURN_CCW,
+  GADGET_CONTROL_TRIPLE_TAP
 } gadget_control_kind_t;
 
 /* `control` is a number the port gives a physical control: a key, a GPIO button, an encoder. */
@@ -101,6 +106,14 @@ typedef struct {
   const char *label;
 } gadget_control_map_t;
 
+/* What a physical control is called, for the settings page. */
+typedef struct {
+  uint8_t control;
+  const char *name;
+} gadget_control_name_t;
+
+/* A board file describes the board as it was built. The app works from a copy of it that the
+   owner's settings can turn on its side, rebind and retime. */
 typedef struct {
   const char *name;
   gadget_layout_t layout; /* GADGET_LAYOUT_NONE for a board with no display */
@@ -111,9 +124,21 @@ typedef struct {
   uint16_t inputs; /* bit per gadget_input_t the owner can produce */
   const gadget_control_map_t *controls;
   uint8_t control_count;
+  const gadget_control_name_t *names;
+  uint8_t name_count;
+  /* How presses are told apart: the longest gap inside a double or triple press, how long a
+     hold is, and how long a contact must stay put to count. */
+  uint16_t multi_ms, hold_ms, debounce_ms;
+  uint8_t revision; /* moves when the controls or their timing change */
 } gadget_board_t;
 
 #define GADGET_INPUT_BIT(input) ((uint16_t)(1u << (input)))
+
+/* Touch widgets stand in for the keys a touch board lacks. */
+#define GADGET_TOUCH_INPUTS                                                    \
+  (GADGET_INPUT_BIT(GADGET_IN_OK) | GADGET_INPUT_BIT(GADGET_IN_BACK) |         \
+   GADGET_INPUT_BIT(GADGET_IN_APPROVE) | GADGET_INPUT_BIT(GADGET_IN_DECLINE) | \
+   GADGET_INPUT_BIT(GADGET_IN_STOP) | GADGET_INPUT_BIT(GADGET_IN_TALK))
 
 static inline bool gadget_board_has_input(const gadget_board_t *board, gadget_input_t input) {
   return (board->inputs & GADGET_INPUT_BIT(input)) != 0;
@@ -162,6 +187,9 @@ typedef struct {
   void *ctx;
   void (*set_brightness)(void *ctx, uint8_t percent);
   void (*set_sleep)(void *ctx, bool asleep);
+  /* Turns the picture by quarter turns clockwise from how the board was built to be held, and
+     LVGL's resolution and any touch with it. NULL on a panel that cannot turn. */
+  void (*set_rotation)(void *ctx, uint8_t quarter_turns);
 } gadget_display_hal_t;
 
 typedef struct {
@@ -226,28 +254,52 @@ typedef struct {
   const gadget_input_source_t *sources[GADGET_MAX_INPUT_SOURCES];
 } gadget_hal_t;
 
-/* ---- Physical controls to logical input, as the board file maps them ---- */
+/* ---- Physical controls to logical input, as the board maps them ---- */
 
-#define GADGET_GESTURE_SLOTS 2
+#define GADGET_GESTURE_SLOTS 4
+/* The board's own timing until the owner's settings say otherwise. */
 #define GADGET_LONG_PRESS_MS 600
 #define GADGET_DOUBLE_TAP_MS 300
+#define GADGET_DEBOUNCE_MS 20
+/* A hold that answers or stops never fires sooner than this, whatever the settings say. */
+#define GADGET_ANSWER_HOLD_MS 600
+
+/* The press in progress on a gesture button, for the screen to show as it happens. */
+typedef struct {
+  bool active;        /* a run of presses is open or a button is down */
+  bool down;
+  bool holds;         /* holding this button does something */
+  bool held;          /* and it has been held that long */
+  uint8_t control;
+  uint8_t taps;       /* presses so far, the one still down included */
+  uint8_t max_taps;   /* the most this button can tell apart */
+  uint16_t hold_ms;
+  uint64_t down_ms;
+  uint64_t done_ms;   /* when the run was read, 0 while it is open */
+  uint8_t gesture;    /* what it was read as, a gadget_control_kind_t, once done */
+} gadget_press_t;
 
 typedef struct {
   const gadget_board_t *board;
+  uint8_t revision;
   struct {
     uint8_t control;
-    bool used, down, long_sent;
-    uint8_t taps;
+    bool used, down, long_sent, has_long;
+    uint8_t taps, max_taps;
+    uint16_t hold_ms;
     uint64_t changed_at;
   } gesture[GADGET_GESTURE_SLOTS];
+  gadget_press_t press;
 } gadget_controls_t;
 
+/* `board` may change under the controls (the app's copy does); they follow its `revision`. */
 void gadget_controls_init(gadget_controls_t *controls, const gadget_board_t *board);
 void gadget_controls_button(gadget_controls_t *controls, gadget_input_queue_t *queue,
                             uint8_t control, bool down, uint64_t now_ms);
 /* Positive detents turn clockwise. */
 void gadget_controls_turn(gadget_controls_t *controls, gadget_input_queue_t *queue, uint8_t control,
                           int detents);
+/* The app calls this every tick for its own controls; a port only for controls it keeps itself. */
 void gadget_controls_tick(gadget_controls_t *controls, gadget_input_queue_t *queue,
                           uint64_t now_ms);
 

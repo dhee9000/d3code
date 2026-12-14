@@ -5,7 +5,10 @@
 #include "gadget/hal.h"
 #include "gadget/idle.h"
 #include "gadget/model.h"
+#include "gadget/settings.h"
 
+/* A key held this long is a hold, or for as long as the owner's settings ask if that is longer:
+   holding is how approvals are answered, so it is never made quick. */
 #define GADGET_HOLD_MS 700
 /* An ask must have been on screen this long before a key can answer it. */
 #define GADGET_ANSWER_ARM_MS 500
@@ -26,7 +29,12 @@
 #define GADGET_URL_SIZE 128
 #define GADGET_TOKEN_SIZE 128
 #define GADGET_NOTE_SIZE 96
-#define GADGET_TX_SIZE 512
+/* The longest frame is a `hello` listing every control and binding. */
+#define GADGET_TX_SIZE 1536
+/* A hold shows its progress only once it has outlasted a tap. */
+#define GADGET_PRESS_GRACE_MS 140
+/* How long the screen keeps saying what a press was read as. */
+#define GADGET_PRESS_LINGER_MS 900
 
 typedef enum { GADGET_VIEW_BOARD, GADGET_VIEW_DETAIL, GADGET_VIEW_IDLE } gadget_view_t;
 typedef enum { GADGET_NOTE_NONE, GADGET_NOTE_OK, GADGET_NOTE_ERROR } gadget_note_kind_t;
@@ -37,10 +45,28 @@ typedef enum {
   GADGET_LINK_UP
 } gadget_link_t;
 
+typedef enum { GADGET_TONE_PLAIN, GADGET_TONE_GOOD, GADGET_TONE_BAD } gadget_tone_t;
+
+/* What the screen shows of a press while it is being made and just after. */
+typedef struct {
+  bool visible;
+  uint8_t pips;         /* presses counted so far in a double or triple press */
+  uint8_t pips_of;      /* how many this button can tell apart; 0 when there is nothing to count */
+  uint8_t hold_percent; /* 0 when holding does nothing here; 100 once it has fired */
+  uint8_t tone;         /* a gadget_tone_t, for the hold and the label */
+  const char *label;    /* what the press was read as, or NULL */
+} gadget_press_view_t;
+
 typedef struct {
   gadget_model_t model;
   gadget_behaviors_t behaviors;
+  /* `hal.board` is `board` below: the board as built, as the owner's settings have left it. */
   gadget_hal_t hal;
+  const gadget_board_t *built;
+  gadget_board_t board;
+  gadget_control_map_t map[GADGET_MAX_BINDINGS + 1];
+  gadget_settings_t settings;
+  gadget_controls_t controls;
   gadget_input_queue_t inputs;
   const char *fw;
   /* How this device is given a pairing code, shown on the unpaired screen. */
@@ -76,6 +102,10 @@ typedef struct {
     uint64_t since_ms;
     bool down, held, ignore;
   } keys[GADGET_IN_COUNT];
+  const char *press_label;
+  uint8_t press_tone;
+  bool press_held;
+  uint64_t press_label_ms;
   uint64_t interact_until_ms;
   uint64_t last_activity_ms; /* input or fresh attention, for the screen's power */
   uint8_t screen_power;
@@ -101,8 +131,15 @@ typedef struct {
   char tx[GADGET_TX_SIZE];
 } gadget_app_t;
 
-/* Reads the stored URL and token; with both it starts connecting on the first tick. */
+/* Reads the stored URL, token and settings; with the first two it starts connecting on the first
+   tick. The app keeps its own copy of the board, so `app` must stay where it is. */
 void gadget_app_init(gadget_app_t *app, const gadget_hal_t *hal, const char *fw);
+/* Takes new settings as a `config` from the server does: stores them and applies them now. */
+void gadget_app_configure(gadget_app_t *app, const gadget_settings_t *settings);
+/* How long a key or a finger must stay down to count as a hold. */
+uint32_t gadget_app_hold_ms(const gadget_app_t *app);
+/* The press being made, for the screen. */
+void gadget_app_press(gadget_app_t *app, gadget_press_view_t *out);
 /* A different URL is stored, and any link to the old one is dropped. */
 void gadget_app_set_url(gadget_app_t *app, const char *url);
 /* Trades a pairing code for a token over HTTP (blocking) and stores it. */

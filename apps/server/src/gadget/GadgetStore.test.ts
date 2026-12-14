@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { GADGET_DEFAULT_SETTINGS } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -44,6 +45,19 @@ it.layer(layer)("GadgetStore", (it) => {
       yield* TestClock.adjust("2 minutes");
       yield* gadgets.markSeen(paired.id, { board: "esp32", firmware: "1.0" });
       assert.notStrictEqual((yield* gadgets.get(paired.id)).lastSeenAt, seen.lastSeenAt);
+
+      // A gadget paired before settings existed, or holding ones this version cannot read, has the defaults.
+      assert.deepStrictEqual(GadgetStore.settingsOf(seen), GADGET_DEFAULT_SETTINGS);
+      const tuned = yield* gadgets.write({
+        ...seen,
+        settings: { ...GADGET_DEFAULT_SETTINGS, screen: 40 },
+      });
+      assert.strictEqual(GadgetStore.settingsOf(yield* gadgets.get(paired.id)).screen, 40);
+      yield* gadgets.write({ ...tuned, settings: { screen: "bright" } });
+      assert.deepStrictEqual(
+        GadgetStore.settingsOf(yield* gadgets.get(paired.id)),
+        GADGET_DEFAULT_SETTINGS,
+      );
 
       yield* gadgets.remove(paired.id);
       assert.isTrue(Option.isNone(yield* gadgets.findByToken(paired.token)));

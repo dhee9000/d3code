@@ -15,7 +15,10 @@
 
 static struct {
   board_display_t board;
+  lv_display_t *lv;
+  void *buffers[2];
   uint8_t percent;
+  uint8_t turns;
   bool asleep;
 } display;
 
@@ -76,16 +79,39 @@ void display_spi_io(board_display_t *out) {
   ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &io, &out->io));
 }
 
+/* Points the controller's scan so the picture is upright after `turns` quarter turns clockwise.
+
+   On these controllers MV swaps rows and columns, MX runs the columns backwards and MY the rows.
+   For a panel mounted with none of them set, logical (x, y) lands on column and row:
+     0 turns: (x, y)               no bits
+     1 turn:  (W - 1 - y, x)       MV | MX
+     2 turns: (W - 1 - x, H - 1 - y)  MX | MY
+     3 turns: (y, H - 1 - x)       MV | MY
+   A board whose panel is mounted otherwise says so with GADGET_LCD_SWAP_XY and
+   GADGET_LCD_MIRROR_X/Y, and the turn is applied before that mounting. The glass is narrower
+   than the controller's memory by GADGET_LCD_OFFSET_X/Y on each side, the same on both sides, so
+   mirroring leaves the gap alone and swapping moves it to the other axis. */
+static void turn_panel(esp_lcd_panel_handle_t panel, uint8_t turns) {
+  static const struct {
+    bool swap, x, y;
+  } scan[4] = {{false, false, false}, {true, true, false}, {false, true, true}, {true, false, true}};
+  bool swap = scan[turns].swap != (GADGET_LCD_SWAP_XY != 0);
+  /* A mounting that swaps the axes swaps which mirror the turn's mirrors become. */
+  bool x = (GADGET_LCD_SWAP_XY ? scan[turns].y : scan[turns].x) != (GADGET_LCD_MIRROR_X != 0);
+  bool y = (GADGET_LCD_SWAP_XY ? scan[turns].x : scan[turns].y) != (GADGET_LCD_MIRROR_Y != 0);
+#if GADGET_LCD_ROTATES || GADGET_LCD_SWAP_XY
+  ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, swap));
+#endif
+  ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, x, y));
+  ESP_ERROR_CHECK(esp_lcd_panel_set_gap(panel, swap ? GADGET_LCD_OFFSET_Y : GADGET_LCD_OFFSET_X,
+                                        swap ? GADGET_LCD_OFFSET_X : GADGET_LCD_OFFSET_Y));
+}
+
 void display_panel_start(const board_display_t *board) {
   ESP_ERROR_CHECK(esp_lcd_panel_reset(board->panel));
   ESP_ERROR_CHECK(esp_lcd_panel_init(board->panel));
   ESP_ERROR_CHECK(esp_lcd_panel_invert_color(board->panel, GADGET_LCD_INVERT));
-  ESP_ERROR_CHECK(esp_lcd_panel_set_gap(board->panel, GADGET_LCD_OFFSET_X, GADGET_LCD_OFFSET_Y));
-#if GADGET_LCD_SWAP_XY
-  ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(board->panel, true));
-#endif
-  ESP_ERROR_CHECK(esp_lcd_panel_mirror(board->panel, GADGET_LCD_MIRROR_X != GADGET_LCD_FLIP,
-                                       GADGET_LCD_MIRROR_Y != GADGET_LCD_FLIP));
+  turn_panel(board->panel, 0);
   ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(board->panel, true));
 }
 #endif
@@ -104,10 +130,33 @@ static void set_sleep(void *ctx, bool asleep) {
   if (!asleep) backlight(display.percent);
 }
 
-const gadget_display_hal_t port_display = {NULL, set_brightness, set_sleep};
+#if GADGET_LCD_ROTATES
+static void set_rotation(void *ctx, uint8_t turns) {
+  uint32_t bytes = PORT_DRAW_BUFFER_PIXELS * sizeof(uint16_t);
+  (void)ctx;
+  turns &= 3;
+  if (turns == display.turns) return;
+  display.turns = turns;
+  /* Sending a command waits for the strips already on their way to the panel. */
+  turn_panel(display.board.panel, turns);
+  lv_display_set_resolution(display.lv, turns % 2 ? GADGET_BOARD_DISPLAY_H : GADGET_BOARD_DISPLAY_W,
+                            turns % 2 ? GADGET_BOARD_DISPLAY_W : GADGET_BOARD_DISPLAY_H);
+  /* The same strips, cut to the new width. */
+  lv_display_set_buffers(display.lv, display.buffers[0], display.buffers[1], bytes,
+                         LV_DISPLAY_RENDER_MODE_PARTIAL);
+}
+
+const gadget_display_hal_t port_display = {NULL, set_brightness, set_sleep, set_rotation};
+#else
+const gadget_display_hal_t port_display = {NULL, set_brightness, set_sleep, NULL};
+#endif
 
 bool display_asleep(void) {
   return display.asleep;
+}
+
+uint8_t display_rotation(void) {
+  return display.turns;
 }
 
 static uint32_t tick_ms(void) {
@@ -154,6 +203,9 @@ void display_start(void) {
   void *first = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   void *second = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   ESP_ERROR_CHECK(first != NULL && second != NULL ? ESP_OK : ESP_ERR_NO_MEM);
+  display.lv = lv;
+  display.buffers[0] = first;
+  display.buffers[1] = second;
   lv_display_set_buffers(lv, first, second, bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(lv, flush);
 #if GADGET_LCD_EVEN_AREAS

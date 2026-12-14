@@ -20,6 +20,7 @@ typedef struct {
   uint32_t line_hash;
   uint32_t line_start;
   bool asleep;
+  int32_t width; /* of the display when the screens were last laid out */
 } gadget_ui_t;
 
 /* Call after lv_init() and after the display is created. */

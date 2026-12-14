@@ -49,7 +49,8 @@ firmware/build/ports/host/gadget-sim --board host-tall --url http://127.0.0.1:37
 | ----------------- | ---------------------------------------------------------------------------------- |
 | `host-tall`       | The Waveshare ESP32-C6-LCD-1.47 with five buttons.                                 |
 | `host-tall-touch` | The Waveshare ESP32-S3-Touch-LCD-1.47: the same panel with touch.                  |
-| `host-wide`       | The Waveshare ESP32-C6-LCD-1.47 lying on its side (320x172), five buttons.         |
+| `host-one-button` | The Waveshare ESP32-C6-LCD-1.47 as it ships: Enter is its one button.              |
+| `host-wide`       | A panel built on its side (320x172), five buttons.                                 |
 | `host-round`      | The Waveshare ESP32-S3-Touch-AMOLED-1.75, with keys for a handheld.                |
 | `host-round-240`  | The M5Dial: Up and Down turn the dial, Enter is its press (tap, double tap, hold). |
 
@@ -66,7 +67,7 @@ The token is kept in `~/.gadget-sim-<board>.state` (or `--state FILE`), so later
 
 `host-tall` has only the five buttons of the board it stands in for. On the touch boards the mouse is the finger: click a row to open it, keep the button down on Approve or Decline until it fills, drag the text to scroll, and swipe right or click the arrow to go back. Holding `back` on the board screen turns quiet mode on and off, and so does a finger held on the connection label.
 
-For CI and screenshots, `--headless` renders without a window and `--script` plays inputs, touches included (`touch:X:Y`, `touchhold:X:Y`):
+For CI and screenshots, `--headless` renders without a window and `--script` plays inputs, touches included (`touch:X:Y`, `touchhold:X:Y`). `down:KEY` and `up:KEY` keep a key down across other steps, to catch a press half made. Settings can be changed as the server would change them, with no server: `set:rotation=1`, `set:screen=40`, `set:led=30`, `set:show=all`, `set:pattern=blink`, `set:multi=400`, `set:hold=900`, `set:debounce=30`, `set:color.approval=00ff80`, and `bind:CONTROL:GESTURE:ACTION` to add a binding (`bind:none` goes back to the board's own):
 
 ```sh
 firmware/build/ports/host/gadget-sim --board host-tall --demo --headless \
@@ -80,14 +81,13 @@ firmware/ports/host/screenshots.sh firmware/build/ports/host/gadget-sim /tmp/gad
 
 `ports/esp-idf/` is one ESP-IDF v5.4 project. `-DGADGET_BOARD` picks the board and with it the chip, the drivers and the sdkconfig defaults; each board gets its own build directory.
 
-| Board                                 | What it is                                                                                                                             | Controls                                                                                                                                                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `waveshare-esp32-c6-lcd-147`          | Waveshare ESP32-C6-LCD-1.47 as it ships.                                                                                               | BOOT alone: tap for the next row or the next page of an ask (both wrap round), double tap to open a row and to go back, hold to approve or to stop. Declining is done in the app. |
-| `waveshare-esp32-c6-lcd-147-buttons`  | The same with buttons to GND on GPIO3 (Up), GPIO4 (Down), GPIO5 (OK) and GPIO17 (Talk), BOOT as Back, and a motor on GPIO16.           | The same five keys as `host-tall`.                                                                                                                                                |
-| `waveshare-esp32-c6-lcd-147-wide`     | The board as it ships, lying on its side with the USB plug on the left (`GADGET_LCD_FLIP 1` for the right). Not yet tried on hardware. | The same one button.                                                                                                                                                              |
-| `waveshare-esp32-s3-touch-amoled-175` | Waveshare ESP32-S3-Touch-AMOLED-1.75: a 466 px round AMOLED with touch and a battery gauge.                                            | Touch. BOOT is Back; PWR turns the screen off and on.                                                                                                                             |
-| `m5stack-dial`                        | M5Stack Dial: a 240 px round touch screen inside a dial, with a buzzer.                                                                | Turn to move and scroll, press to open, press twice to go back, hold to approve or stop. Touch for the rest, declining included.                                                  |
-| `waveshare-esp32-s3-touch-lcd-147`    | Waveshare ESP32-S3-Touch-LCD-1.47: the tall 172x320 panel with touch and a battery.                                                    | Touch. BOOT is Back.                                                                                                                                                              |
+| Board                                 | What it is                                                                                                                   | Controls                                                                                                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `waveshare-esp32-c6-lcd-147`          | Waveshare ESP32-C6-LCD-1.47 as it ships.                                                                                     | BOOT alone: tap for the next row or the next page of an ask (both wrap round), double tap to open a row and to go back, triple tap to decline, hold to approve or to stop. |
+| `waveshare-esp32-c6-lcd-147-buttons`  | The same with buttons to GND on GPIO3 (Up), GPIO4 (Down), GPIO5 (OK) and GPIO17 (Talk), BOOT as Back, and a motor on GPIO16. | The same five keys as `host-tall`.                                                                                                                                         |
+| `waveshare-esp32-s3-touch-amoled-175` | Waveshare ESP32-S3-Touch-AMOLED-1.75: a 466 px round AMOLED with touch and a battery gauge.                                  | Touch. BOOT is Back; PWR turns the screen off and on.                                                                                                                      |
+| `m5stack-dial`                        | M5Stack Dial: a 240 px round touch screen inside a dial, with a buzzer.                                                      | Turn to move and scroll, press to open, press twice to go back, hold to approve or stop. Touch for the rest, declining included.                                           |
+| `waveshare-esp32-s3-touch-lcd-147`    | Waveshare ESP32-S3-Touch-LCD-1.47: the tall 172x320 panel with touch and a battery.                                          | Touch. BOOT is Back.                                                                                                                                                       |
 
 ```sh
 . ~/esp/esp-idf/export.sh
@@ -107,6 +107,8 @@ A gadget is set up over the same USB serial port `idf.py monitor` opens: one JSO
 {"cmd":"forget"}
 ```
 
+`{"cmd":"turn","what":"1"}` turns the picture a quarter turn clockwise (0 to 3) on the spot, which is the quick way to find the right way up on a new board; the server's settings replace it when they next arrive.
+
 The code comes from Settings -> Gadgets -> Add gadget and lasts five minutes. `status` reports the firmware, board, Wi-Fi state, address and signal, the server, whether it is paired, and free heap; it never shows the password or the token. `forget` drops the pairing, and `{"cmd":"forget","what":"all"}` also erases the network and the server, then restarts.
 
 Flash is laid out with two app slots: 1920 KB each on 4 MB, 3840 KB on 8 MB and 6 MB on 16 MB (`partitions-*.csv`); updating over the air is not built yet. `-DGADGET_DEFINES="GADGET_BOARD_HAPTIC=1"` overrides a setting a board file leaves open, such as the AMOLED board's optional motor on GPIO16 or the M5Dial's LED. Light sleep while the screen is off is a switch under Gadget in `idf.py menuconfig`, off by default.
@@ -115,9 +117,37 @@ Flash is laid out with two app slots: 1920 KB each on 4 MB, 3840 KB on 8 MB and 
 
 An approval is answered only from the detail screen, for the ask the screen has reported drawing (`gadget_app_ask_shown`), after it has been up for half a second and scrolled to its end, and only with a deliberate input: holding `ok`, an `approve` key, or a finger kept on the Approve button until it fills. The press that opened the screen or woke the display never counts. Nothing is answered on a timeout, a disconnect or a reboot, and a command with no `ack` is reported as not confirmed.
 
+## Settings
+
+How one gadget looks and answers is the owner's, set on the Gadgets page and sent whole as a `config` frame after `welcome` and again on every change (`GadgetSettings` in `packages/contracts/src/gadget.ts`, `gadget/settings.h` here). The gadget keeps the last one it was sent (`config` in storage, versioned, so settings another layout wrote are dropped for the defaults) and applies it at start, before it has connected to anything.
+
+| Setting    | What the gadget does with it                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rotation` | Quarter turns clockwise from how the board was built to be held. The port turns the panel's scan (and any touch with it) and LVGL's resolution, and the layout follows the new shape: `tall` upright, `wide` on its side. A round panel turns in place. |
+| `screen`   | Brightness while awake. Dimming and sleep still happen; a dimmed screen is a fifth of this.                                                                                                                                                             |
+| `led`      | Brightness; `show` (`off`, `attention` for what needs the owner or just finished, `all` to light for work too); and `pattern` for what needs the owner (`solid`, `breathe`, or `blink`, each state's own rhythm).                                       |
+| `colors`   | One per thread phase, plus offline and unpaired. The light, the phase colours on screen and the idle face's motes all use them.                                                                                                                         |
+| `press`    | `multiMs`, the longest gap inside a double or triple press; `holdMs`, how long a hold is; `debounceMs`, how long a contact must stay put.                                                                                                               |
+| `binds`    | Control, gesture and action. Not empty, they replace the board's own table.                                                                                                                                                                             |
+
+What is sent is never trusted further than this:
+
+- Every number is pulled into the contract's limits, and a name the firmware does not know keeps the default.
+- A binding is kept only where its control exists and can make the gesture (a dial turns, a button is pressed). Approving and stopping only ever sit on a hold, and declining on a hold or a double or triple press. A button with nothing but a tap bound is a plain key again, and its holds work as on a five-button board.
+- Bindings that leave no way to move through the threads or to open one are dropped for the board's own. A touch board needs neither, so its buttons may be left doing nothing.
+- A hold that answers or stops never fires in under 600 ms, and a held key or finger never in under 700 ms, however short `holdMs` is. The rest of [Approving](#approving) is untouched by any setting.
+
+`hello` tells the server what there is to set: `rotate`, the `controls` (a number, button or dial, and a name) and the board's own `binds`.
+
+## Press feedback
+
+While a button that reads gestures is in use, a chip in the footer's corner shows a pip for each press as it is counted, out of as many as that button can tell apart, and then the word for what the gadget took the press to mean ("Next", "Open", "Decline"). A hold that would do something here draws a line along the bottom edge (round the rim on a round panel) that fills until the hold fires, green for an approval and red for a decline or a stop; a hold that would do nothing draws none. A plain key shows only the hold. Dial turns show nothing: the selection moving is the answer. An understood press also gives the lightest tick of the motor and a blink of the light, unless quiet mode is on. It is drawn on LVGL's top layer by `core/ui/ui_press.c` from `gadget_app_press()`, over the screens and the idle face alike, and never over the text of a request.
+
+A press is read sooner where it can be: a button with nothing bound to a double press does not wait to see whether one is coming.
+
 ## Add a board
 
-1. Copy a file in `boards/` and edit it: display size, shape and layout class (or `GADGET_BOARD_DISPLAY 0`), how many rows to ask the server for, which of LED, haptic, buzzer, mic, speaker and battery exist, and the `GADGET_BOARD_CONTROLS` table that maps each physical control to a logical input. A control is a `BUTTON` (press and release pass through, so holds work), a `TAP`, `DOUBLE_TAP` or `LONG` gesture on one button, or `TURN_CW` / `TURN_CCW` for an encoder.
+1. Copy a file in `boards/` and edit it: display size, shape and layout class (or `GADGET_BOARD_DISPLAY 0`), how many rows to ask the server for, which of LED, haptic, buzzer, mic, speaker and battery exist, and the `GADGET_BOARD_CONTROLS` table that maps each physical control to a logical input. A control is a `BUTTON` (press and release pass through, so holds work), a `TAP`, `DOUBLE_TAP`, `TRIPLE_TAP` or `LONG` gesture on one button, or `TURN_CW` / `TURN_CCW` for an encoder. `GADGET_BOARD_CONTROL_NAMES` says what each button and dial is called on the settings page.
 2. In the port, include the board file and `gadget/board.h`, then `GADGET_BOARD_DEFINE(my_board);` to get a `gadget_board_t`. Feed raw control changes to `gadget_controls_button()` / `gadget_controls_turn()`; touch widgets send their own inputs.
 3. For a single-board build, compile the core with `-DGADGET_BOARD_FILE="my-board.h"` so code for absent capabilities is left out.
 
@@ -127,7 +157,7 @@ An approval is answered only from the detail screen, for the ask the screen has 
 
 Set `GADGET_BOARD_DISPLAY_TOUCH 1` and both layouts grow their touch targets: rows open on a tap, the detail screen gets a back arrow and Approve, Decline, Stop and Summary buttons in place of the hint, and the board needs no key for any of them. In the ESP port, name the controller in `GADGET_TOUCH` and add `i2c` to `GADGET_DRIVERS`; the board header gives `GADGET_PIN_I2C_SDA` and `_SCL`, `GADGET_PIN_TOUCH_INT` (leave it out to poll instead), `GADGET_PIN_TOUCH_RST` if the controller has its own reset, and `GADGET_TOUCH_SWAP_XY`, `_MIRROR_X` and `_MIRROR_Y` to turn its coordinates to the screen's. A new controller is one file in `touch/` with `board_touch_init()` and `board_touch_read()`. Try the layout first on `host-tall-touch` or `host-round-240`.
 
-A display of a new shape needs a builder beside `core/ui/ui_tall.c`, `ui_wide.c` and `ui_round.c`; anything else reuses those three. A panel mounted another way up needs no builder: `GADGET_LCD_SWAP_XY 1` lays the picture on its side (swap the board's width and height, and move its offset to the other axis), and `GADGET_LCD_FLIP 1` turns it half way round.
+A display of a new shape needs a builder beside `core/ui/ui_tall.c`, `ui_wide.c` and `ui_round.c`; anything else reuses those three. A panel mounted another way up needs no builder: the board file gives the width and height as the board is meant to be held, and `GADGET_LCD_SWAP_XY`, `GADGET_LCD_MIRROR_X` and `GADGET_LCD_MIRROR_Y` say how the controller scans to make that picture upright. The owner's rotation is worked out from there (`turn_panel` in `ports/esp-idf/main/display.c`), so there is no separate board for a panel on its side. `GADGET_LCD_ROTATES 0` pins a panel whose driver cannot turn.
 
 ## Fonts
 

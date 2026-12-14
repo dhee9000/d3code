@@ -28,6 +28,16 @@ Each gadget has its own switches, and a change applies at once, even while the g
 
 Use **Rename** to change the name the gadget shows the next time it connects.
 
+## Adjust a gadget
+
+Each gadget in **Settings → Gadgets** has its own settings, sent to it as soon as you change them and kept by the gadget across restarts:
+
+- **Screen**: Which way up the screen is, and how bright.
+- **Light**: Its brightness, whether it lights only for threads that need you or also for threads at work, how it draws your attention, and the colour for each thread state. The screen uses the same colours.
+- **Buttons**: What each press, double press, triple press, hold or dial turn does, and how quick a double press or how long a hold has to be.
+
+Only what a gadget has is offered, and a gadget needs to have connected once before its buttons can be changed. Whatever is set to approve still works only on the screen showing the request, after a hold.
+
 ## Remove a lost or retired gadget
 
 Choose **Remove gadget** in **Settings → Gadgets**. The gadget is disconnected immediately and can no longer connect or answer requests. To use it again, pair it with a new code.

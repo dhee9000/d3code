@@ -61,6 +61,10 @@
 #define GADGET_BUTTONS_ACTIVE_LOW 1
 #define GADGET_PIN_DIAL 42
 
+#define GADGET_BOARD_CONTROL_NAMES(X) \
+  X(GADGET_PIN_ENCODER_A, "Dial")     \
+  X(GADGET_PIN_DIAL, "Press")
+
 /* X(control, kind, logical input, label). Turning moves and scrolls; a press opens, two go back,
    and a hold approves or stops. Declining is the touch button. */
 #define GADGET_BOARD_CONTROLS(X)                 \

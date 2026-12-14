@@ -43,14 +43,14 @@ typedef struct {
   bool external;
   int battery;
 
-  char stored[4][2][160];
+  char stored[6][2][256];
 
   bool connecting, open;
   int connects, closes;
   gadget_link_event_t events[16];
   char frames[16][512];
   int event_head, event_count;
-  char sent[16][512];
+  char sent[16][1024];
   int sent_count;
   int post_status;
   char post_body[256];
@@ -65,6 +65,7 @@ typedef struct {
   int earcons;
   int brightness;
   bool asleep;
+  int rotation, rotations;
 } fake_t;
 
 static fake_t fake;
@@ -81,7 +82,7 @@ static uint32_t fake_random(void *ctx) {
 
 static bool fake_get(void *ctx, const char *key, char *out, size_t cap) {
   (void)ctx;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 6; i++) {
     if (strcmp(fake.stored[i][0], key) == 0 && fake.stored[i][0][0] != '\0') {
       snprintf(out, cap, "%s", fake.stored[i][1]);
       return true;
@@ -93,10 +94,10 @@ static bool fake_get(void *ctx, const char *key, char *out, size_t cap) {
 static bool fake_set(void *ctx, const char *key, const char *value) {
   int slot = -1;
   (void)ctx;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 6; i++) {
     if (strcmp(fake.stored[i][0], key) == 0) slot = i;
   }
-  for (int i = 0; slot < 0 && i < 4; i++) {
+  for (int i = 0; slot < 0 && i < 6; i++) {
     if (fake.stored[i][0][0] == '\0') slot = i;
   }
   if (slot < 0) return false;
@@ -189,6 +190,12 @@ static void fake_sleep(void *ctx, bool asleep) {
   fake.asleep = asleep;
 }
 
+static void fake_rotation(void *ctx, uint8_t quarter_turns) {
+  (void)ctx;
+  fake.rotation = quarter_turns;
+  fake.rotations++;
+}
+
 static int fake_battery(void *ctx) {
   (void)ctx;
   return fake.battery;
@@ -208,7 +215,8 @@ static const gadget_clock_hal_t fake_clock = {NULL, fake_now, fake_random};
 static const gadget_storage_hal_t fake_storage = {NULL, fake_get, fake_set};
 static const gadget_transport_hal_t fake_transport = {NULL,      fake_connect, fake_send,
                                                       fake_poll, fake_close,   fake_post};
-static const gadget_display_hal_t fake_display = {NULL, fake_brightness, fake_sleep};
+static const gadget_display_hal_t fake_display = {NULL, fake_brightness, fake_sleep,
+                                                 fake_rotation};
 static const gadget_led_hal_t fake_led_hal = {NULL, fake_led};
 static const gadget_haptic_hal_t fake_haptic_hal = {NULL, fake_haptic};
 static const gadget_buzzer_hal_t fake_buzzer_hal = {NULL, fake_tone};

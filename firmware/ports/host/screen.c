@@ -19,6 +19,7 @@ static struct {
   SDL_Window *window;
   SDL_Renderer *renderer;
   SDL_Texture *texture;
+  lv_display_t *display;
   int mouse_x, mouse_y;
   bool mouse_down;
 } screen;
@@ -44,11 +45,12 @@ bool screen_open(const gadget_board_t *board, bool headless) {
   screen.board = board;
   screen.w = board->width;
   screen.h = board->height;
-  screen.zoom = board->width < 300 ? 2 : 1;
+  screen.zoom = board->width < 300 && board->height < 400 ? 2 : 1;
   size_t pixels = (size_t)screen.w * (size_t)screen.h;
   screen.frame = calloc(pixels, sizeof(uint16_t));
   screen.shown = calloc(pixels, sizeof(uint16_t));
-  screen.edge = calloc((size_t)screen.h, sizeof(int));
+  /* Long enough for either way up. */
+  screen.edge = calloc((size_t)(screen.w > screen.h ? screen.w : screen.h), sizeof(int));
   if (screen.frame == NULL || screen.shown == NULL || screen.edge == NULL) return false;
   for (int y = 0; board->round && y < screen.h; y++) {
     double radius = screen.w / 2.0;
@@ -60,6 +62,7 @@ bool screen_open(const gadget_board_t *board, bool headless) {
   lv_init();
   lv_tick_set_cb(tick_ms);
   lv_display_t *display = lv_display_create(screen.w, screen.h);
+  screen.display = display;
   lv_display_set_buffers(display, screen.frame, NULL, (uint32_t)(pixels * sizeof(uint16_t)),
                          LV_DISPLAY_RENDER_MODE_DIRECT);
   lv_display_set_flush_cb(display, flush);
@@ -86,6 +89,25 @@ bool screen_open(const gadget_board_t *board, bool headless) {
     return false;
   }
   return true;
+}
+
+void screen_rotate(uint8_t quarter_turns) {
+  int w = quarter_turns % 2 != 0 ? screen.board->height : screen.board->width;
+  int h = quarter_turns % 2 != 0 ? screen.board->width : screen.board->height;
+  if (screen.display == NULL || (w == screen.w && h == screen.h)) return;
+  size_t bytes = (size_t)w * (size_t)h * sizeof(uint16_t);
+  screen.w = w;
+  screen.h = h;
+  screen.zoom = w < 300 && h < 400 ? 2 : 1;
+  memset(screen.frame, 0, bytes);
+  lv_display_set_resolution(screen.display, w, h);
+  lv_display_set_buffers(screen.display, screen.frame, NULL, (uint32_t)bytes,
+                         LV_DISPLAY_RENDER_MODE_DIRECT);
+  if (screen.window == NULL) return;
+  SDL_DestroyTexture(screen.texture);
+  SDL_SetWindowSize(screen.window, w * screen.zoom, h * screen.zoom + STRIP_H);
+  screen.texture = SDL_CreateTexture(screen.renderer, SDL_PIXELFORMAT_RGB565,
+                                     SDL_TEXTUREACCESS_STREAMING, w, h);
 }
 
 void screen_touch(int x, int y, bool down) {

@@ -16024,7 +16024,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -23620,7 +23629,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " subagent running"], "other": [["count"], " subagents running"] }
+      {
+        "one": [["count"], " subagent running"],
+        "other": [["count"], " subagents running"]
+      }
     ]
   ],
   "d9923c1b9b9b32f5": "Move",
@@ -23727,7 +23739,14 @@
   "569603544cd8888c": [
     "Pour le simulateur, exécutez",
     " ",
-    { "t": "code", "i": 1, "c": { "i": 2, "v": "v" } }
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
   ],
   "c99799f32637c7c3": "Nouveau code",
   "e5d9ea3cf719e3f3": "Renommer le gadget",
@@ -23745,5 +23764,68 @@
   "321253cf493aac79": "Connectez un environnement pour gérer ses gadgets.",
   "7d9beea2ae68cf23": "Gadgets",
   "ab2d697e7dc969f0": "Gadgets compagnons",
-  "8d8ffbb237d5c711": "gadget matériel appareil microcontrôleur esp32 appairer code d’appairage approuver bouton écran"
+  "165e45fdc634d43f": "A une question",
+  "ce7a4e632c42c682": "Terminé",
+  "81ec245bc21107c8": "Échec",
+  "e2175250f61fd76e": "Hors ligne",
+  "692d4035a0873cb8": "Non appairé",
+  "34ed59d62d9c4465": "Plus facile à distinguer",
+  "f480c00205a1fe7b": "Chaud, pour la nuit",
+  "4516de62c67df059": "Seulement quand quelque chose a besoin de vous",
+  "c61010e912eb1288": "Aussi pendant que les fils travaillent",
+  "809a4d2f9314b6cf": "Éteinte",
+  "f75dbad5c9703eea": "Respiration",
+  "6b2d77fcacfb1b1a": "Clignotement",
+  "e325aef2cc58c7fe": "Fixe",
+  "6a9ec2835bd5c989": "Gauche",
+  "e06a4523b79f2700": "Droite",
+  "4b388dad3737ea8f": "Ouvrir ou sélectionner",
+  "c2abbfb8d073e4ed": "Approuver",
+  "6da88f66077dd9dd": "Refuser",
+  "2b8b1f5b2502bc2e": "Arrêter le fil",
+  "af9bccf9c9bf36b6": "Parler",
+  "d5f9006c11150a74": "Éteindre l'écran",
+  "061f998677c18bf0": "Appui",
+  "56d398cdfe4d9e9f": "Triple appui",
+  "38b75766ee205b94": "Appui long",
+  "7995279f6b7c0d32": "Tourner dans le sens horaire",
+  "09188028716edc31": "Tourner dans le sens antihoraire",
+  "ffbd740ab36c1f3d": ["Couleur de ", ["label"], " : #", ["value"]],
+  "44b9ef1a72f4f94c": ["Couleur de ", ["label"], " en hexadécimal"],
+  "6dc9d6e02d1dcb39": "Aperçu du gadget avec ces réglages",
+  "78c4c262f1d16f64": "Rien",
+  "38b9653646d9f760": [["label"], " : ", ["summary"]],
+  "1242ee8716274269": "Personnalisé",
+  "b4b057e3e0492758": "Dans quel sens vous tenez ou posez le gadget.",
+  "91487dd1caaadaac": "Luminosité de l'écran",
+  "34706a18dba50966": "Luminosité du voyant",
+  "93003b8b0666d70d": "Quand le voyant s'allume",
+  "6331e77eda4bdc63": "Comment il attire votre attention",
+  "21851f085c6e2ee4": "Survolez l'aperçu pour le voir s'animer.",
+  "08af4610336fdc43": "Thème de couleurs",
+  "0bd0b37712c2e586": "Le voyant et l'écran utilisent tous deux ces couleurs.",
+  "1cf9f25d8d939ad2": "Aucun bouton ne parcourt la liste des fils ni n'ouvre un fil. Sans écran tactile, le gadget ne peut qu'être regardé.",
+  "a42a7856356ceb73": "Aucun bouton n'ouvre un fil. Sans écran tactile, impossible de répondre aux demandes depuis le gadget.",
+  "706ac59043b9d600": "Aucun bouton ne parcourt la liste des fils. Sans écran tactile, seul le premier fil peut être ouvert.",
+  "77ecd85cb07c80ab": "Vitesse du double et du triple appui",
+  "1241533133dac149": "La pause la plus longue entre deux appuis qui compte encore comme un seul geste. Plus longue, elle est plus facile à réussir, mais un appui simple répond plus tard.",
+  "438aadb41859ad6a": "Durée de l'appui long",
+  "f8a5e563ffb489e8": "Combien de temps un bouton reste enfoncé avant de compter comme un appui long.",
+  "6672c98e37896ea2": "Filtre anti-rebond",
+  "f5d01fdaf8a4dfd2": "Augmentez cette valeur si un appui compte parfois double. Diminuez-la si des appuis rapides sont manqués.",
+  "f3a169f6fc98a94d": "Vertical",
+  "4181db438e0294b6": "Horizontal",
+  "6415bb966f898f77": "Vertical, à l'envers",
+  "bc5125d1ba16fca9": "Horizontal, à l'envers",
+  "2ea4e95616c4c9ad": "Un geste peut faire plusieurs choses. Le gadget exécute celle qui correspond à l'écran affiché.",
+  "52603b09c5cd3a82": "Écran, voyant et boutons",
+  "e93ce08684aeeecd": "Ces réglages apparaissent une fois que le gadget s'est connecté.",
+  "f7dc51ac9114f0c4": "Écran",
+  "8d4b63227d9f1767": "Voyant et couleurs",
+  "11fca66161ec3a6f": "Couleurs",
+  "28a2f7b37cc6fad8": "Réinitialiser les couleurs",
+  "6e48cb81367e8195": "Boutons",
+  "4b41dce097d2075b": "Rétablir les réglages de la carte",
+  "eef43b30594eabf6": "Quel que soit le geste associé à Approuver, l'approbation exige toujours que la demande soit ouverte sur l'écran du gadget et un appui long.",
+  "ea9a28dc5791f43b": "gadget matériel appareil microcontrôleur esp32 appairer code d'appairage approuver bouton écran orientation pivoter horizontal vertical luminosité voyant led couleur thème double appui appui long anti-rebond"
 }

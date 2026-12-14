@@ -5,6 +5,7 @@ add_library(gadget_core STATIC
   src/input.c
   src/model.c
   src/protocol.c
+  src/settings.c
 )
 target_include_directories(gadget_core PUBLIC include)
 target_include_directories(gadget_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/jsmn)
@@ -22,6 +23,7 @@ function(gadget_add_ui)
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_round.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_wide.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_idle.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_press.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_clock_64.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_clock_84.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_clock_132.c

@@ -11,6 +11,9 @@ export const layer = McpToolAccess.toLayer(GadgetsToolkit, {
       const gadgets = yield* GadgetService.GadgetService;
       return {
         gadgets: yield* gadgets.list.pipe(
+          Effect.map((list) =>
+            list.map(({ settings: _settings, caps: _caps, ...gadget }) => gadget),
+          ),
           Effect.mapError(
             (error) =>
               new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),

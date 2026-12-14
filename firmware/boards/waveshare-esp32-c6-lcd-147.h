@@ -32,6 +32,12 @@
 #define GADGET_LCD_OFFSET_Y 0
 #define GADGET_LCD_INVERT 1
 #define GADGET_LCD_BGR 0
+/* Built to be held upright with the USB plug at the bottom, and the picture is the right way
+   up like that with none of the ST7789's scan bits set. The owner's rotation setting turns it
+   from there, clockwise as the picture is seen: 1 lays it on its side (MV | MX, the plug to the
+   left as the gadget is then held), 2 stands it on its head (MX | MY) and 3 lays it on the other
+   side (MV | MY). On its side the 34 unused columns become rows. Only upright is confirmed on
+   hardware; ports/esp-idf/main/display.c works the other three out from it. */
 
 /* Also a strapping pin: it is read at reset, before the port drives it. */
 #define GADGET_PIN_LED 8
@@ -40,11 +46,14 @@
 #define GADGET_BUTTONS_ACTIVE_LOW 1
 #define GADGET_PIN_BOOT 9
 
+#define GADGET_BOARD_CONTROL_NAMES(X) X(GADGET_PIN_BOOT, "BOOT")
+
 /* X(control, kind, logical input, label). A control is the button's GPIO.
-   One button: tap moves on, double tap opens and goes back, holding approves or stops. There is
-   no way to decline, so the hint sends the owner to the app. */
-#define GADGET_BOARD_CONTROLS(X)               \
-  X(GADGET_PIN_BOOT, TAP, DOWN, "Tap")         \
-  X(GADGET_PIN_BOOT, DOUBLE_TAP, OK, "2x tap") \
-  X(GADGET_PIN_BOOT, LONG, APPROVE, "Hold")    \
+   One button: a tap moves on, two open and go back, three decline, and holding approves or
+   stops. */
+#define GADGET_BOARD_CONTROLS(X)                    \
+  X(GADGET_PIN_BOOT, TAP, DOWN, "Tap")              \
+  X(GADGET_PIN_BOOT, DOUBLE_TAP, OK, "2x tap")      \
+  X(GADGET_PIN_BOOT, TRIPLE_TAP, DECLINE, "3x tap") \
+  X(GADGET_PIN_BOOT, LONG, APPROVE, "Hold")         \
   X(GADGET_PIN_BOOT, LONG, STOP, "Hold")

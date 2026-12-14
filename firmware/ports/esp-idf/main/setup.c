@@ -2,6 +2,8 @@
      {"cmd":"wifi","ssid":"..","pass":".."}   {"cmd":"server","url":"http://192.168.1.5:3773"}
      {"cmd":"pair","code":"XXXXXXXX"}         {"cmd":"status"}
      {"cmd":"forget"} forgets the pairing; {"cmd":"forget","what":"all"} everything, then restarts.
+     {"cmd":"turn","what":"1"} turns the picture, in quarter turns clockwise, until the server's
+     settings next say otherwise.
    Passwords and tokens are never written back. */
 
 #include <stdio.h>
@@ -95,6 +97,17 @@ static void run(gadget_app_t *app, char *line, size_t length) {
     } else {
       reply_error(app->note);
     }
+  } else if (strcmp(cmd, "turn") == 0) {
+    gadget_settings_t settings = app->settings;
+    if (what == NULL || what[0] < '0' || what[0] > '3' || what[1] != '\0') {
+      reply_error("what is 0, 1, 2 or 3 quarter turns");
+    } else if (port_display.set_rotation == NULL) {
+      reply_error("this screen does not turn");
+    } else {
+      settings.rotation = (uint8_t)(what[0] - '0');
+      gadget_app_configure(app, &settings);
+      reply_ok();
+    }
   } else if (strcmp(cmd, "forget") == 0) {
     gadget_app_unpair(app);
     if (what != NULL && strcmp(what, "all") == 0) {
@@ -105,7 +118,7 @@ static void run(gadget_app_t *app, char *line, size_t length) {
     }
     reply_ok();
   } else {
-    reply_error("unknown cmd: wifi, server, pair, status or forget");
+    reply_error("unknown cmd: wifi, server, pair, status, turn or forget");
   }
 }
 

@@ -39,6 +39,61 @@ static void check_optional(const char *actual, int object, const char *key) {
   }
 }
 
+static int name_of(int token, const char *const *names, int count) {
+  char text[32];
+  tj_text(&fixtures, token, text, sizeof(text));
+  for (int i = 0; i < count; i++) {
+    if (strcmp(text, names[i]) == 0) return i;
+  }
+  return -1;
+}
+
+/* Every field of a `config`, as the fixture has it. */
+static void check_config(const gadget_settings_t *config, int token) {
+  static const char *const shows[] = GADGET_LED_SHOW_NAMES;
+  static const char *const patterns[] = GADGET_LED_PATTERN_NAMES;
+  static const char *const colors[GADGET_COLOR_COUNT] = GADGET_COLOR_NAMES;
+  static const char *const gestures[GADGET_GESTURE_COUNT] = GADGET_GESTURE_NAMES;
+  static const char *const actions[GADGET_ACTION_COUNT] = GADGET_ACTION_NAMES;
+  int led = tj_get(&fixtures, token, "led");
+  int color = tj_get(&fixtures, token, "colors");
+  int press = tj_get(&fixtures, token, "press");
+  int binds = tj_get(&fixtures, token, "binds");
+  CHECK(config->rotation == tj_int(&fixtures, tj_get(&fixtures, token, "rotation")));
+  CHECK(config->screen == tj_int(&fixtures, tj_get(&fixtures, token, "screen")));
+  CHECK(config->led_brightness == tj_int(&fixtures, tj_get(&fixtures, led, "brightness")));
+  CHECK(config->led_show == name_of(tj_get(&fixtures, led, "show"), shows, 3));
+  CHECK(config->led_pattern == name_of(tj_get(&fixtures, led, "pattern"), patterns, 3));
+  for (int i = 0; i < GADGET_COLOR_COUNT; i++) {
+    char hex[16];
+    tj_text(&fixtures, tj_get(&fixtures, color, colors[i]), hex, sizeof(hex));
+    CHECK(config->colors[i] == strtoul(hex, NULL, 16));
+  }
+  CHECK(config->multi_ms == tj_int(&fixtures, tj_get(&fixtures, press, "multiMs")));
+  CHECK(config->hold_ms == tj_int(&fixtures, tj_get(&fixtures, press, "holdMs")));
+  CHECK(config->debounce_ms == tj_int(&fixtures, tj_get(&fixtures, press, "debounceMs")));
+  CHECK(config->bind_count == fixtures.tokens[binds].size);
+  for (int i = 0; i < config->bind_count && i < fixtures.tokens[binds].size; i++) {
+    int bind = tj_item(&fixtures, binds, i);
+    CHECK(config->binds[i].control == tj_int(&fixtures, tj_get(&fixtures, bind, "c")));
+    CHECK(config->binds[i].gesture ==
+          name_of(tj_get(&fixtures, bind, "g"), gestures, GADGET_GESTURE_COUNT));
+    CHECK(config->binds[i].action ==
+          name_of(tj_get(&fixtures, bind, "a"), actions, GADGET_ACTION_COUNT));
+  }
+}
+
+/* The board behind the fixture's second `hello`: a button under a dial. */
+static const gadget_control_map_t dial_map[] = {
+    {42, GADGET_CONTROL_TAP, GADGET_IN_OK, "Press"},
+    {42, GADGET_CONTROL_LONG, GADGET_IN_APPROVE, "Hold"},
+    {1, GADGET_CONTROL_TURN_CW, GADGET_IN_DOWN, "Turn"},
+    {1, GADGET_CONTROL_TURN_CCW, GADGET_IN_UP, "Turn"},
+};
+static const gadget_control_name_t dial_names[] = {{42, "Press"}};
+static const gadget_board_t dial_board = {
+    .name = "dial", .controls = dial_map, .control_count = 4, .names = dial_names, .name_count = 1};
+
 static void test_server_frames(void) {
   static const char *const phases[] = GADGET_PHASE_NAMES;
   int frames = tj_get(&fixtures, 0, "server");
@@ -93,6 +148,7 @@ static void test_server_frames(void) {
         CHECK_STR(message.u.summary.text, expect(token, "text"));
         break;
       case GADGET_MSG_PING: CHECK_STR(type, "ping"); break;
+      case GADGET_MSG_CONFIG: check_config(&message.u.config, token); break;
       case GADGET_MSG_BYE:
         CHECK_STR(expect(token, "reason"), "revoked");
         CHECK(message.u.bye.reason == GADGET_BYE_REVOKED);
@@ -100,7 +156,7 @@ static void test_server_frames(void) {
         break;
     }
   }
-  CHECK(seen == 0x7F);
+  CHECK(seen == 0xFF);
   CHECK(lines > 0);
 }
 
@@ -131,6 +187,8 @@ static void test_device_frames(void) {
       caps.haptic = tj_true(&fixtures, tj_get(&fixtures, caps_token, "haptic"));
       caps.mic = tj_true(&fixtures, tj_get(&fixtures, caps_token, "mic"));
       caps.speaker = tj_true(&fixtures, tj_get(&fixtures, caps_token, "speaker"));
+      caps.rotate = tj_get(&fixtures, caps_token, "rotate") >= 0;
+      if (tj_get(&fixtures, caps_token, "controls") >= 0) caps.built = &dial_board;
       tj_text(&fixtures, tj_get(&fixtures, token, "fw"), fw, sizeof(fw));
       tj_text(&fixtures, tj_get(&fixtures, token, "board"), board, sizeof(board));
       length = gadget_encode_hello(out, sizeof(out), fw, board, &caps);

@@ -67,10 +67,6 @@ void app_main(void) {
 #if GADGET_BOARD_BUZZER
   buzzer_start();
 #endif
-  buttons_start(&port_board);
-#ifdef GADGET_PIN_ENCODER_A
-  encoder_start(&port_board);
-#endif
 
   const gadget_hal_t hal = {
     .board = &port_board,
@@ -99,6 +95,10 @@ void app_main(void) {
         },
   };
   gadget_app_init(&app, &hal, esp_app_get_description()->version);
+  buttons_start(&port_board, &app.controls);
+#ifdef GADGET_PIN_ENCODER_A
+  encoder_start(&app.controls);
+#endif
   gadget_ui_init(&ui, &app);
   ESP_LOGI(TAG, "%s, firmware %s", port_board.name, app.fw);
 
@@ -116,7 +116,7 @@ void app_main(void) {
     lv_timer_handler();
     if (!lit) {
       lit = true;
-      port_display.set_brightness(NULL, 100);
+      port_display.set_brightness(NULL, app.settings.screen);
     }
     power_poll();
 

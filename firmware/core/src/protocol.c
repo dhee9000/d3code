@@ -6,8 +6,12 @@
 #define JSMN_STRICT
 #include "jsmn.h"
 
-/* The deepest frame is a `thread`: 2 + 2 + 7 * 2 tokens. Unknown extra fields still fit. */
+/* Most frames are small: a `thread` is 2 + 2 + 8 * 2 tokens, and unknown extra fields still fit.
+   A `config` with every binding set is about 210, and gets the big table. */
 #define MAX_TOKENS 48
+#define BIG_TOKENS 256
+
+static jsmntok_t big_tokens[BIG_TOKENS];
 
 typedef struct {
   char *js;
@@ -170,15 +174,105 @@ static bool take_bool(const doc_t *doc, int index, bool *out) {
   return false;
 }
 
+/* `tokens` holds MAX_TOKENS. A document too big for it is parsed into the shared big table,
+   which the next such document overwrites. */
 static bool parse_doc(doc_t *doc, jsmntok_t *tokens, char *js, size_t len) {
   jsmn_parser parser;
   jsmn_init(&parser);
   int count = jsmn_parse(&parser, js, len, tokens, MAX_TOKENS);
+  if (count == JSMN_ERROR_NOMEM) {
+    tokens = big_tokens;
+    jsmn_init(&parser);
+    count = jsmn_parse(&parser, js, len, tokens, BIG_TOKENS);
+  }
   if (count < 1 || tokens[0].type != JSMN_OBJECT) return false;
   doc->js = js;
   doc->tokens = tokens;
   doc->count = count;
   return true;
+}
+
+/* Which of `names` the string at `index` is, or -1. */
+static int take_name(const doc_t *doc, int index, const char *const *names, int count) {
+  if (index < 0 || doc->tokens[index].type != JSMN_STRING) return -1;
+  for (int i = 0; i < count; i++) {
+    if (token_is(doc, index, names[i])) return i;
+  }
+  return -1;
+}
+
+static bool take_within(const doc_t *doc, int index, int64_t low, int64_t high, int64_t *out) {
+  if (!take_int(doc, index, out)) return false;
+  if (*out < low) *out = low;
+  if (*out > high) *out = high;
+  return true;
+}
+
+static bool take_color(const doc_t *doc, int index, uint32_t *out) {
+  uint32_t color = 0;
+  if (index < 0 || doc->tokens[index].type != JSMN_STRING) return false;
+  if (doc->tokens[index].end - doc->tokens[index].start != 6) return false;
+  for (int i = 0; i < 6; i++) {
+    int digit = hex_value(doc->js[doc->tokens[index].start + i]);
+    if (digit < 0) return false;
+    color = color << 4 | (uint32_t)digit;
+  }
+  *out = color;
+  return true;
+}
+
+/* Anything missing or not understood keeps its default, so a newer server's extra choices do no
+   harm. */
+static void decode_config(const doc_t *doc, gadget_settings_t *out) {
+  static const char *const shows[] = GADGET_LED_SHOW_NAMES;
+  static const char *const patterns[] = GADGET_LED_PATTERN_NAMES;
+  static const char *const colors[GADGET_COLOR_COUNT] = GADGET_COLOR_NAMES;
+  static const char *const gestures[GADGET_GESTURE_COUNT] = GADGET_GESTURE_NAMES;
+  static const char *const actions[GADGET_ACTION_COUNT] = GADGET_ACTION_NAMES;
+  int led = find_key(doc, 0, "led");
+  int color = find_key(doc, 0, "colors");
+  int press = find_key(doc, 0, "press");
+  int binds = find_key(doc, 0, "binds");
+  int64_t number;
+  int name;
+  gadget_settings_defaults(out);
+  if (take_within(doc, find_key(doc, 0, "rotation"), 0, 3, &number)) out->rotation = (uint8_t)number;
+  if (take_within(doc, find_key(doc, 0, "screen"), 5, 100, &number)) out->screen = (uint8_t)number;
+  if (take_within(doc, find_key(doc, led, "brightness"), 0, 100, &number)) {
+    out->led_brightness = (uint8_t)number;
+  }
+  if ((name = take_name(doc, find_key(doc, led, "show"), shows, 3)) >= 0) {
+    out->led_show = (uint8_t)name;
+  }
+  if ((name = take_name(doc, find_key(doc, led, "pattern"), patterns, 3)) >= 0) {
+    out->led_pattern = (uint8_t)name;
+  }
+  for (int i = 0; i < GADGET_COLOR_COUNT; i++) {
+    take_color(doc, find_key(doc, color, colors[i]), &out->colors[i]);
+  }
+  if (take_within(doc, find_key(doc, press, "multiMs"), 0, UINT16_MAX, &number)) {
+    out->multi_ms = (uint16_t)number;
+  }
+  if (take_within(doc, find_key(doc, press, "holdMs"), 0, UINT16_MAX, &number)) {
+    out->hold_ms = (uint16_t)number;
+  }
+  if (take_within(doc, find_key(doc, press, "debounceMs"), 0, UINT16_MAX, &number)) {
+    out->debounce_ms = (uint16_t)number;
+  }
+  if (binds >= 0 && doc->tokens[binds].type == JSMN_ARRAY) {
+    int index = binds + 1;
+    for (int i = 0; i < doc->tokens[binds].size && index < doc->count; i++) {
+      int gesture = take_name(doc, find_key(doc, index, "g"), gestures, GADGET_GESTURE_COUNT);
+      int action = take_name(doc, find_key(doc, index, "a"), actions, GADGET_ACTION_COUNT);
+      if (gesture >= 0 && action >= 0 && out->bind_count < GADGET_MAX_BINDINGS &&
+          take_within(doc, find_key(doc, index, "c"), 0, 255, &number)) {
+        out->binds[out->bind_count++] =
+            (gadget_bind_t){(uint8_t)number, (uint8_t)gesture, (uint8_t)action};
+      }
+      index = skip_token(doc, index);
+    }
+  }
+  gadget_settings_clamp(out);
 }
 
 static bool short_id(const char *id) {
@@ -227,6 +321,11 @@ bool gadget_decode_server(char *frame, size_t len, gadget_server_msg_t *out) {
 
   if (token_is(&doc, type, GADGET_SERVER_PING)) {
     out->type = GADGET_MSG_PING;
+    return true;
+  }
+  if (token_is(&doc, type, GADGET_SERVER_CONFIG)) {
+    out->type = GADGET_MSG_CONFIG;
+    decode_config(&doc, &out->u.config);
     return true;
   }
   if (token_is(&doc, type, GADGET_SERVER_THREAD)) {
@@ -356,9 +455,14 @@ static void put_int(writer_t *writer, int64_t value) {
   while (count > 0) put_char(writer, digits[--count]);
 }
 
-static void put_key(writer_t *writer, const char *key) {
+/* The comma before anything but the first thing in an object or array. */
+static void put_gap(writer_t *writer) {
   char last = writer->len > 0 ? writer->out[writer->len - 1] : '{';
-  if (last != '{') put_char(writer, ',');
+  if (last != '{' && last != '[') put_char(writer, ',');
+}
+
+static void put_key(writer_t *writer, const char *key) {
+  put_gap(writer);
   put_char(writer, '"');
   put_raw(writer, key);
   put_raw(writer, "\":");
@@ -425,6 +529,36 @@ size_t gadget_encode_hello(char *out, size_t cap, const char *fw, const char *bo
   put_key_bool(&writer, "haptic", caps->haptic);
   put_key_bool(&writer, "mic", caps->mic);
   put_key_bool(&writer, "speaker", caps->speaker);
+  if (caps->rotate) put_key_bool(&writer, "rotate", true);
+  if (caps->built != NULL && caps->built->control_count > 0) {
+    static const char *const gestures[GADGET_GESTURE_COUNT] = GADGET_GESTURE_NAMES;
+    static const char *const actions[GADGET_ACTION_COUNT] = GADGET_ACTION_NAMES;
+    gadget_control_info_t controls[GADGET_MAX_CONTROLS];
+    int count = gadget_board_controls(caps->built, controls);
+    put_key(&writer, "controls");
+    put_char(&writer, '[');
+    for (int i = 0; i < count; i++) {
+      put_gap(&writer);
+      put_char(&writer, '{');
+      put_key_int(&writer, "id", controls[i].control);
+      put_key_string(&writer, "kind", controls[i].dial ? "dial" : "button");
+      put_key_string(&writer, "label", controls[i].name);
+      put_char(&writer, '}');
+    }
+    put_char(&writer, ']');
+    put_key(&writer, "binds");
+    put_char(&writer, '[');
+    for (int i = 0; i < caps->built->control_count && i < GADGET_MAX_BINDINGS; i++) {
+      const gadget_control_map_t *map = &caps->built->controls[i];
+      put_gap(&writer);
+      put_char(&writer, '{');
+      put_key_int(&writer, "c", map->control);
+      put_key_string(&writer, "g", gestures[gadget_control_gesture(map->kind)]);
+      put_key_string(&writer, "a", actions[map->input + 1]);
+      put_char(&writer, '}');
+    }
+    put_char(&writer, ']');
+  }
   put_char(&writer, '}');
   return finish(&writer);
 }

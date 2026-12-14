@@ -6,6 +6,7 @@
 static gadget_model_t model;
 static gadget_behaviors_t behaviors;
 static gadget_hal_t hal;
+static gadget_settings_t settings;
 
 static void add(const char *id, gadget_phase_t phase, uint64_t now) {
   gadget_row_view_t view = {.id = id, .title = id, .project = "p", .phase = phase, .at = 1};
@@ -18,6 +19,11 @@ static void reset(void) {
   gadget_model_init(&model);
   gadget_behaviors_init(&behaviors);
   model.conn = GADGET_CONN_ONLINE;
+  /* Each state's own rhythm at full strength, and work shown too. */
+  gadget_settings_defaults(&settings);
+  settings.led_brightness = 100;
+  settings.led_show = GADGET_LED_ALL;
+  settings.led_pattern = GADGET_LED_BLINK;
 }
 
 /* Runs the clock forward in 10 ms ticks and counts the times the LED came on. */
@@ -25,7 +31,7 @@ static int run(uint64_t from, uint64_t to, int *wakes) {
   int pulses = 0;
   bool lit = fake.led[0] + fake.led[1] + fake.led[2] > 0;
   for (uint64_t now = from; now < to; now += 10) {
-    if (gadget_behaviors_tick(&behaviors, &model, &hal, now) && wakes != NULL) (*wakes)++;
+    if (gadget_behaviors_tick(&behaviors, &model, &hal, &settings, now) && wakes != NULL) (*wakes)++;
     bool now_lit = fake.led[0] + fake.led[1] + fake.led[2] > 0;
     if (now_lit && !lit) pulses++;
     lit = now_lit;
@@ -154,6 +160,48 @@ static void test_other_cues(void) {
   CHECK(run(0, 30000, NULL) == 3);
 }
 
+static void test_owner_settings(void) {
+  /* The owner's colour, at the owner's brightness. */
+  reset();
+  settings.colors[GADGET_COLOR_APPROVAL] = 0x00FF80;
+  settings.led_brightness = 50;
+  settings.led_pattern = GADGET_LED_SOLID;
+  add("a", GADGET_PHASE_APPROVAL, 0);
+  run(0, 4000, NULL);
+  CHECK(fake.led[0] == 0 && fake.led[1] == 127 && fake.led[2] == 63);
+
+  /* Breathing never goes dark, so it comes on once and stays. */
+  reset();
+  settings.led_pattern = GADGET_LED_BREATHE;
+  add("i", GADGET_PHASE_INPUT, 0);
+  CHECK(run(0, 20000, NULL) == 1);
+  CHECK(fake.led_sets > 100);
+
+  /* Work is not shown unless asked for, and off is off whatever is waiting. */
+  reset();
+  settings.led_show = GADGET_LED_ATTENTION;
+  add("w", GADGET_PHASE_WORKING, 0);
+  CHECK(run(0, 3000, NULL) == 0);
+  add("a", GADGET_PHASE_APPROVAL, 3000);
+  CHECK(run(3000, 8000, NULL) == 2);
+  settings.led_show = GADGET_LED_OFF;
+  CHECK(run(8000, 20000, NULL) == 0 && fake.led[0] + fake.led[1] + fake.led[2] == 0);
+  /* The motor is not the light's business. */
+  CHECK(fake.haptic_starts == 2);
+
+  /* A press understood: one short tick and a blink, unless quiet or mid-cue. */
+  reset();
+  settings.led_show = GADGET_LED_ATTENTION;
+  run(0, 100, NULL);
+  gadget_behaviors_blip(&behaviors, &model, 100);
+  CHECK(run(100, 400, NULL) == 1 && fake.haptic_starts == 1 && fake.tone_starts == 0);
+  CHECK(fake.led[0] + fake.led[1] + fake.led[2] == 0 && fake.haptic == 0);
+  model.quiet = true;
+  gadget_behaviors_blip(&behaviors, &model, 400);
+  run(400, 700, NULL);
+  CHECK(fake.haptic_starts == 1);
+}
+
 static void test_power_policy(void) {
   CHECK(gadget_power_policy(false, 0) == GADGET_SCREEN_ON);
   CHECK(gadget_power_policy(false, GADGET_BATTERY_SCREEN_OFF_MS - 1) == GADGET_SCREEN_ON);
@@ -168,6 +216,7 @@ int main(void) {
   test_approval_cue();
   test_quiet_and_absent();
   test_other_cues();
+  test_owner_settings();
   test_power_policy();
   return TEST_RESULT();
 }

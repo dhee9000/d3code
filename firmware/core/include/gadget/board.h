@@ -24,21 +24,24 @@
 #define GADGET_BOARD_BUZZER 0
 #endif
 
+/* X(control, name): what each button or dial is called. A board that leaves this out has its
+   controls named after what they do. */
+#ifndef GADGET_BOARD_CONTROL_NAMES
+#define GADGET_BOARD_CONTROL_NAMES(X)
+#endif
+
+#define GADGET_BOARD_CONTROL_NAME_(control, name) {(uint8_t)(control), name},
 #define GADGET_BOARD_CONTROL_ROW_(control, kind, input, label) \
   {(uint8_t)(control), GADGET_CONTROL_##kind, GADGET_IN_##input, label},
 #define GADGET_BOARD_CONTROL_BIT_(control, kind, input, label) | GADGET_INPUT_BIT(GADGET_IN_##input)
 #define GADGET_BOARD_LAYOUT_(layout) GADGET_BOARD_LAYOUT__(layout)
 #define GADGET_BOARD_LAYOUT__(layout) GADGET_LAYOUT_##layout
 
-/* Touch widgets stand in for the keys a touch board lacks. */
-#define GADGET_BOARD_TOUCH_INPUTS_                                             \
-  (GADGET_INPUT_BIT(GADGET_IN_OK) | GADGET_INPUT_BIT(GADGET_IN_BACK) |         \
-   GADGET_INPUT_BIT(GADGET_IN_APPROVE) | GADGET_INPUT_BIT(GADGET_IN_DECLINE) | \
-   GADGET_INPUT_BIT(GADGET_IN_STOP) | GADGET_INPUT_BIT(GADGET_IN_TALK))
-
 #define GADGET_BOARD_DEFINE(symbol)                                                              \
   static const gadget_control_map_t symbol##_controls[] = {                                      \
       GADGET_BOARD_CONTROLS(GADGET_BOARD_CONTROL_ROW_){0, 0, 0, NULL}};                          \
+  static const gadget_control_name_t symbol##_names[] = {                                        \
+      GADGET_BOARD_CONTROL_NAMES(GADGET_BOARD_CONTROL_NAME_){0, NULL}};                          \
   const gadget_board_t symbol = {                                                                \
       .name = GADGET_BOARD_NAME,                                                                 \
       .layout =                                                                                  \
@@ -55,9 +58,14 @@
       .mic = GADGET_BOARD_MIC,                                                                   \
       .speaker = GADGET_BOARD_SPEAKER,                                                           \
       .battery = GADGET_BOARD_BATTERY,                                                           \
-      .inputs = (uint16_t)((GADGET_BOARD_DISPLAY_TOUCH ? GADGET_BOARD_TOUCH_INPUTS_ : 0)         \
+      .inputs = (uint16_t)((GADGET_BOARD_DISPLAY_TOUCH ? GADGET_TOUCH_INPUTS : 0)         \
                                GADGET_BOARD_CONTROLS(GADGET_BOARD_CONTROL_BIT_)),                \
       .controls = symbol##_controls,                                                             \
-      .control_count = (uint8_t)(sizeof(symbol##_controls) / sizeof(symbol##_controls[0]) - 1)}
+      .control_count = (uint8_t)(sizeof(symbol##_controls) / sizeof(symbol##_controls[0]) - 1),  \
+      .names = symbol##_names,                                                                   \
+      .name_count = (uint8_t)(sizeof(symbol##_names) / sizeof(symbol##_names[0]) - 1),           \
+      .multi_ms = GADGET_DOUBLE_TAP_MS,                                                          \
+      .hold_ms = GADGET_LONG_PRESS_MS,                                                           \
+      .debounce_ms = GADGET_DEBOUNCE_MS}
 
 #endif

@@ -23,24 +23,50 @@ static const gadget_step_t buzz_tick[] = {{40, 255, 255}};
 static const gadget_step_t buzz_triple[] = {
     {80, 255, 255}, {80, 0, 0}, {80, 255, 255}, {80, 0, 0}, {80, 255, 255}};
 
-/* colour, LED pattern, haptic on entry, haptic reminder, earcon, buzzer pitch */
+static const gadget_step_t led_solid[] = {{1000, 255, 255}};
+static const gadget_step_t led_breathe[] = {{1300, 20, 255}, {1300, 255, 20}};
+static const gadget_step_t buzz_blip[] = {{18, 255, 255}};
+
+/* LED pattern, haptic on entry, haptic reminder, earcon, buzzer pitch. The colours are the
+   owner's. */
 const gadget_cue_t gadget_cues[GADGET_ATTN_COUNT] = {
-    [GADGET_ATTN_NONE] = {0, 0, 0, NO_PATTERN, NO_PATTERN, 0, GADGET_EARCON_NONE, 0},
-    [GADGET_ATTN_WORKING] = {0, 80, 255, PATTERN(led_working, true), NO_PATTERN, 0,
-                             GADGET_EARCON_NONE, 0},
-    [GADGET_ATTN_DONE] = {0, 255, 60, PATTERN(led_done, false), PATTERN(buzz_tick, false), 0,
+    [GADGET_ATTN_NONE] = {NO_PATTERN, NO_PATTERN, 0, GADGET_EARCON_NONE, 0},
+    [GADGET_ATTN_WORKING] = {PATTERN(led_working, true), NO_PATTERN, 0, GADGET_EARCON_NONE, 0},
+    [GADGET_ATTN_DONE] = {PATTERN(led_done, false), PATTERN(buzz_tick, false), 0,
                           GADGET_EARCON_DONE, 2637},
-    [GADGET_ATTN_FAILED] = {255, 0, 0, PATTERN(led_failed, true), PATTERN(buzz_triple, false), 0,
+    [GADGET_ATTN_FAILED] = {PATTERN(led_failed, true), PATTERN(buzz_triple, false), 0,
                             GADGET_EARCON_FAILED, 1047},
-    [GADGET_ATTN_INPUT] = {150, 60, 255, PATTERN(led_input, true), PATTERN(buzz_long, false), 0,
+    [GADGET_ATTN_INPUT] = {PATTERN(led_input, true), PATTERN(buzz_long, false), 0,
                            GADGET_EARCON_INPUT, 1760},
-    [GADGET_ATTN_APPROVAL] = {255, 150, 0, PATTERN(led_approval, true), PATTERN(buzz_double, false),
-                              60000, GADGET_EARCON_APPROVAL, 2093},
-    [GADGET_ATTN_OFFLINE] = {255, 0, 0, PATTERN(led_offline, true), NO_PATTERN, 0,
-                             GADGET_EARCON_NONE, 0},
-    [GADGET_ATTN_UNPAIRED] = {255, 255, 255, PATTERN(led_unpaired, true), NO_PATTERN, 0,
-                              GADGET_EARCON_NONE, 0},
+    [GADGET_ATTN_APPROVAL] = {PATTERN(led_approval, true), PATTERN(buzz_double, false), 60000,
+                              GADGET_EARCON_APPROVAL, 2093},
+    [GADGET_ATTN_OFFLINE] = {PATTERN(led_offline, true), NO_PATTERN, 0, GADGET_EARCON_NONE, 0},
+    [GADGET_ATTN_UNPAIRED] = {PATTERN(led_unpaired, true), NO_PATTERN, 0, GADGET_EARCON_NONE, 0},
 };
+
+gadget_color_t gadget_attention_color(gadget_attention_t kind) {
+  switch (kind) {
+    case GADGET_ATTN_DONE: return GADGET_COLOR_DONE;
+    case GADGET_ATTN_FAILED: return GADGET_COLOR_FAILED;
+    case GADGET_ATTN_INPUT: return GADGET_COLOR_INPUT;
+    case GADGET_ATTN_APPROVAL: return GADGET_COLOR_APPROVAL;
+    case GADGET_ATTN_OFFLINE: return GADGET_COLOR_OFFLINE;
+    case GADGET_ATTN_UNPAIRED: return GADGET_COLOR_UNPAIRED;
+    default: return GADGET_COLOR_WORKING;
+  }
+}
+
+/* How the light draws attention is the owner's choice; blinking keeps each state's own rhythm. */
+static const gadget_pattern_t *led_pattern(gadget_attention_t kind,
+                                           const gadget_settings_t *settings) {
+  static const gadget_pattern_t solid = PATTERN(led_solid, true);
+  static const gadget_pattern_t breathe = PATTERN(led_breathe, true);
+  bool asks = kind == GADGET_ATTN_APPROVAL || kind == GADGET_ATTN_INPUT ||
+              kind == GADGET_ATTN_FAILED;
+  if (asks && settings->led_pattern == GADGET_LED_SOLID) return &solid;
+  if (asks && settings->led_pattern == GADGET_LED_BREATHE) return &breathe;
+  return &gadget_cues[kind].led;
+}
 
 uint8_t gadget_pattern_level(const gadget_pattern_t *pattern, uint64_t elapsed_ms, bool *finished) {
   uint32_t total = 0;
@@ -137,8 +163,20 @@ static void start_haptic(gadget_behaviors_t *behaviors, const gadget_model_t *mo
   (void)cue;
 }
 
+void gadget_behaviors_blip(gadget_behaviors_t *behaviors, const gadget_model_t *model,
+                           uint64_t now_ms) {
+  static const gadget_pattern_t blip = PATTERN(buzz_blip, false);
+  behaviors->blip_until_ms = now_ms + 90;
+  /* Never over a cue that is still playing: that one says more. */
+  if (model->quiet || behaviors->haptic != NULL) return;
+  behaviors->haptic = &blip;
+  behaviors->haptic_start_ms = now_ms;
+  behaviors->tone_hz = 0;
+}
+
 bool gadget_behaviors_tick(gadget_behaviors_t *behaviors, gadget_model_t *model,
-                           const gadget_hal_t *hal, uint64_t now_ms) {
+                           const gadget_hal_t *hal, const gadget_settings_t *settings,
+                           uint64_t now_ms) {
   bool external = hal->power == NULL || hal->power->external(hal->power->ctx);
   int slot = -1;
   gadget_attention_t kind = gadget_attention_pick(model, external, now_ms, &slot);
@@ -168,10 +206,21 @@ bool gadget_behaviors_tick(gadget_behaviors_t *behaviors, gadget_model_t *model,
 
 #if GADGET_HAS_LED
   if (hal->led != NULL) {
-    const gadget_cue_t *cue = &gadget_cues[kind];
-    uint8_t level = gadget_pattern_level(&cue->led, now_ms - behaviors->led_start_ms, NULL);
-    uint8_t rgb[3] = {(uint8_t)(cue->r * level / 255), (uint8_t)(cue->g * level / 255),
-                      (uint8_t)(cue->b * level / 255)};
+    /* Work is only worth a light when the owner asked for it. */
+    gadget_attention_t lit = kind == GADGET_ATTN_WORKING && settings->led_show != GADGET_LED_ALL
+                                 ? GADGET_ATTN_NONE
+                                 : kind;
+    uint32_t color = settings->colors[gadget_attention_color(lit)];
+    uint32_t level =
+        gadget_pattern_level(led_pattern(lit, settings), now_ms - behaviors->led_start_ms, NULL);
+    if (now_ms < behaviors->blip_until_ms) {
+      color = 0xFFFFFF;
+      level = 90;
+    }
+    level = settings->led_show == GADGET_LED_OFF ? 0 : level * settings->led_brightness / 100;
+    uint8_t rgb[3] = {(uint8_t)((color >> 16 & 0xFF) * level / 255),
+                      (uint8_t)((color >> 8 & 0xFF) * level / 255),
+                      (uint8_t)((color & 0xFF) * level / 255)};
     if (rgb[0] != behaviors->led[0] || rgb[1] != behaviors->led[1] || rgb[2] != behaviors->led[2]) {
       behaviors->led[0] = rgb[0];
       behaviors->led[1] = rgb[1];

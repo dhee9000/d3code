@@ -82,7 +82,6 @@ jobs:
         board:
           - waveshare-esp32-c6-lcd-147
           - waveshare-esp32-c6-lcd-147-buttons
-          - waveshare-esp32-c6-lcd-147-wide
           - waveshare-esp32-s3-touch-amoled-175
           - waveshare-esp32-s3-touch-lcd-147
           - m5stack-dial

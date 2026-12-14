@@ -17,11 +17,10 @@
 
 static gadget_app_t app;
 static gadget_ui_t ui;
-static gadget_controls_t controls;
 
-static const gadget_board_t *const boards[] = {&host_board_tall, &host_board_tall_touch,
-                                               &host_board_wide, &host_board_round,
-                                               &host_board_round_240};
+static const gadget_board_t *const boards[] = {&host_board_tall,       &host_board_tall_touch,
+                                               &host_board_one_button, &host_board_wide,
+                                               &host_board_round,      &host_board_round_240};
 
 static const struct {
   const char *name;
@@ -47,7 +46,8 @@ static struct {
 
 static void usage(void) {
   fprintf(stderr,
-          "gadget-sim --board host-tall|host-tall-touch|host-wide|host-round|host-round-240\n"
+          "gadget-sim --board host-tall|host-tall-touch|host-one-button|host-wide|host-round|\n"
+          "                   host-round-240\n"
           "           [--url http://HOST:PORT] [--pair CODE]\n"
           "           [--state FILE] [--demo] [--fixtures FILE] [--headless] [--battery]\n"
           "           [--script STEPS] [--screenshot OUT.bmp] [--exit-after MS]\n"
@@ -55,8 +55,13 @@ static void usage(void) {
           "Script steps, comma separated: up down left right ok back talk approve decline stop\n"
           "(a tap), hold:KEY, touch:X:Y, touchhold:X:Y, drag:X:Y:X2:Y2 (a finger kept\n"
           "down for a second), wait:MS, shot:FILE.bmp, frames:PREFIX:COUNT:MS (COUNT shots\n"
-          "MS apart), idle (the idle face now), power:battery|usb, and with --demo\n"
+          "MS apart), idle (the idle face now), power:battery|usb, down:KEY and up:KEY (a key\n"
+          "kept down across other steps), and with --demo\n"
           "demo:drop|restore|revoke|version|calm|finish|fail|busy|new|leave.\n"
+          "Settings, as the server would send them: set:rotation=0..3, set:screen=PERCENT,\n"
+          "set:led=PERCENT, set:show=off|attention|all, set:pattern=solid|breathe|blink,\n"
+          "set:multi=MS, set:hold=MS, set:debounce=MS, set:color.NAME=RRGGBB,\n"
+          "bind:CONTROL:GESTURE:ACTION (adds one) and bind:none (back to the board's own).\n"
           "Window keys: arrows, Enter ok (hold works), Backspace/Esc back, Space talk,\n"
           "A approve, D decline, S stop.\n");
 }
@@ -71,9 +76,69 @@ static int script_key(const char *name, size_t length) {
 }
 
 static void script_press(int key, uint64_t now, uint64_t hold_ms) {
-  gadget_controls_button(&controls, &app.inputs, (uint8_t)key, true, now);
+  gadget_controls_button(&app.controls, &app.inputs, (uint8_t)key, true, now);
   script.held_key = key;
   script.wait_until_ms = now + hold_ms;
+}
+
+static int name_index(const char *name, const char *const *names, int count) {
+  for (int i = 0; i < count; i++) {
+    if (strcmp(name, names[i]) == 0) return i;
+  }
+  return -1;
+}
+
+/* One setting changed as a `config` from the server would change it. */
+static bool script_set(const char *step) {
+  static const char *const shows[] = GADGET_LED_SHOW_NAMES;
+  static const char *const patterns[] = GADGET_LED_PATTERN_NAMES;
+  static const char *const colors[GADGET_COLOR_COUNT] = GADGET_COLOR_NAMES;
+  static const char *const gestures[GADGET_GESTURE_COUNT] = GADGET_GESTURE_NAMES;
+  static const char *const actions[GADGET_ACTION_COUNT] = GADGET_ACTION_NAMES;
+  gadget_settings_t settings = app.settings;
+  char gesture[16], action[16];
+  int control = 0, index;
+  if (strcmp(step, "bind:none") == 0) {
+    settings.bind_count = 0;
+  } else if (sscanf(step, "bind:%d:%15[a-z]:%15[a-z]", &control, gesture, action) == 3) {
+    int g = name_index(gesture, gestures, GADGET_GESTURE_COUNT);
+    int a = name_index(action, actions, GADGET_ACTION_COUNT);
+    if (g < 0 || a < 0 || settings.bind_count == GADGET_MAX_BINDINGS) return false;
+    settings.binds[settings.bind_count++] = (gadget_bind_t){(uint8_t)control, (uint8_t)g, (uint8_t)a};
+  } else if (strncmp(step, "set:", 4) == 0 && strchr(step, '=') != NULL) {
+    const char *value = strchr(step, '=') + 1;
+    size_t key = (size_t)(value - 1 - (step + 4));
+    long number = strtol(value, NULL, 10);
+    if (strncmp(step + 4, "rotation", key) == 0) {
+      settings.rotation = (uint8_t)number;
+    } else if (strncmp(step + 4, "screen", key) == 0) {
+      settings.screen = (uint8_t)number;
+    } else if (strncmp(step + 4, "led", key) == 0) {
+      settings.led_brightness = (uint8_t)number;
+    } else if (strncmp(step + 4, "show", key) == 0 && (index = name_index(value, shows, 3)) >= 0) {
+      settings.led_show = (uint8_t)index;
+    } else if (strncmp(step + 4, "pattern", key) == 0 &&
+               (index = name_index(value, patterns, 3)) >= 0) {
+      settings.led_pattern = (uint8_t)index;
+    } else if (strncmp(step + 4, "multi", key) == 0) {
+      settings.multi_ms = (uint16_t)number;
+    } else if (strncmp(step + 4, "hold", key) == 0) {
+      settings.hold_ms = (uint16_t)number;
+    } else if (strncmp(step + 4, "debounce", key) == 0) {
+      settings.debounce_ms = (uint16_t)number;
+    } else if (strncmp(step + 4, "color.", 6) == 0 && key > 6) {
+      char name[16];
+      snprintf(name, sizeof(name), "%.*s", (int)(key - 6), step + 10);
+      if ((index = name_index(name, colors, GADGET_COLOR_COUNT)) < 0) return false;
+      settings.colors[index] = (uint32_t)strtoul(value, NULL, 16);
+    } else {
+      return false;
+    }
+  } else {
+    return false;
+  }
+  gadget_app_configure(&app, &settings);
+  return true;
 }
 
 /* Runs script steps until one has to wait. False once the script is finished. */
@@ -96,7 +161,7 @@ static bool script_step(uint64_t now) {
     return true;
   }
   if (script.held_key >= 0) {
-    gadget_controls_button(&controls, &app.inputs, (uint8_t)script.held_key, false, now);
+    gadget_controls_button(&app.controls, &app.inputs, (uint8_t)script.held_key, false, now);
     script.held_key = -1;
     script.wait_until_ms = now + TAP_MS;
     return true;
@@ -110,7 +175,14 @@ static bool script_step(uint64_t now) {
     if (key >= 0) {
       script_press(key, now, TAP_MS);
     } else if (strncmp(step, "hold:", 5) == 0 && script_key(step + 5, strlen(step + 5)) >= 0) {
-      script_press(script_key(step + 5, strlen(step + 5)), now, GADGET_HOLD_MS + 150);
+      script_press(script_key(step + 5, strlen(step + 5)), now, gadget_app_hold_ms(&app) + 150);
+    } else if ((strncmp(step, "down:", 5) == 0 || strncmp(step, "up:", 3) == 0) &&
+               script_key(strchr(step, ':') + 1, strlen(strchr(step, ':') + 1)) >= 0) {
+      int held = script_key(strchr(step, ':') + 1, strlen(strchr(step, ':') + 1));
+      gadget_controls_button(&app.controls, &app.inputs, (uint8_t)held, step[0] == 'd', now);
+      continue;
+    } else if (script_set(step)) {
+      continue;
     } else if (strncmp(step, "touch", 5) == 0 && strchr(step, ':') != NULL) {
       int x = 0, y = 0;
       bool hold = strncmp(step, "touchhold:", 10) == 0;
@@ -120,7 +192,7 @@ static bool script_step(uint64_t now) {
       }
       screen_touch(x, y, true);
       script.touching = true;
-      script.wait_until_ms = now + (hold ? GADGET_HOLD_MS + 150 : TOUCH_TAP_MS);
+      script.wait_until_ms = now + (hold ? gadget_app_hold_ms(&app) + 150 : TOUCH_TAP_MS);
     } else if (strncmp(step, "drag:", 5) == 0) {
       int x = 0, y = 0, x2 = 0, y2 = 0;
       if (sscanf(step, "drag:%d:%d:%d:%d", &x, &y, &x2, &y2) != 4) {
@@ -255,7 +327,7 @@ int main(int argc, char **argv) {
   if (!screen_open(board, headless)) return 1;
   gadget_app_init(&app, &hal, FIRMWARE_VERSION);
   app.pair_hint = "Then start the simulator again with --pair CODE";
-  gadget_controls_init(&controls, board);
+  host_display.set_brightness(NULL, app.settings.screen);
   gadget_ui_init(&ui, &app);
   if (url != NULL) gadget_app_set_url(&app, url);
   if (app.url[0] == '\0') {
@@ -274,12 +346,11 @@ int main(int argc, char **argv) {
   gadget_conn_t conn = app.model.conn;
   for (;;) {
     uint64_t now = host_now_ms();
-    if (!screen_pump(&controls, &app.inputs)) break;
+    if (!screen_pump(&app.controls, &app.inputs)) break;
     if (scripted && !script_step(now)) {
       scripted = false;
       if (exit_after == 0) break;
     }
-    gadget_controls_tick(&controls, &app.inputs, now);
     gadget_app_tick(&app);
     if (app.model.conn != conn) {
       static const char *const names[] = {"unpaired", "connecting", "online", "offline",

@@ -108,9 +108,64 @@ static bool send_frame(gadget_app_t *app, size_t length, uint64_t now) {
   return false;
 }
 
+static bool can_rotate(const gadget_app_t *app) {
+#if GADGET_HAS_DISPLAY
+  return app->built->layout != GADGET_LAYOUT_NONE && app->hal.display != NULL &&
+         app->hal.display->set_rotation != NULL;
+#else
+  (void)app;
+  return false;
+#endif
+}
+
+uint32_t gadget_app_hold_ms(const gadget_app_t *app) {
+  return app->settings.hold_ms > GADGET_HOLD_MS ? app->settings.hold_ms : GADGET_HOLD_MS;
+}
+
+static uint8_t brightness_of(const gadget_app_t *app, uint8_t power) {
+  uint32_t percent = app->settings.screen;
+  if (power == GADGET_SCREEN_DIM) percent = percent * GADGET_DIM_PERCENT / 100;
+  return (uint8_t)(percent > 0 ? percent : 1);
+}
+
+/* Makes the board, the screen and the controls what `app->settings` says. At start the screen is
+   still dark, and stays so until the port has a first frame to show. */
+static void apply_settings(gadget_app_t *app, bool started) {
+  gadget_settings_board(app->built, &app->settings, can_rotate(app), &app->board, app->map);
+#if GADGET_HAS_DISPLAY
+  const gadget_display_hal_t *display = app->hal.display;
+  if (can_rotate(app)) display->set_rotation(display->ctx, app->settings.rotation);
+  if (display != NULL && started && app->screen_power != GADGET_SCREEN_OFF) {
+    display->set_brightness(display->ctx, brightness_of(app, app->screen_power));
+  }
+  /* The idle face was laid out for the old shape; it comes back by itself. */
+  if (app->view == GADGET_VIEW_IDLE) app->view = GADGET_VIEW_BOARD;
+#endif
+  ignore_held_keys(app);
+  /* New settings are worth a look, and a screen that may have changed shape is no place for the
+     idle face to carry on from where it was. */
+  app->last_activity_ms = now_of(app);
+  app->model.revision++;
+}
+
+void gadget_app_configure(gadget_app_t *app, const gadget_settings_t *settings) {
+  char text[GADGET_SETTINGS_TEXT_SIZE];
+  gadget_settings_t next = *settings;
+  gadget_settings_clamp(&next);
+  if (gadget_settings_equal(&next, &app->settings)) return;
+  app->settings = next;
+  if (gadget_settings_pack(&next, text, sizeof(text)) > 0) {
+    app->hal.storage->set(app->hal.storage->ctx, "config", text);
+  }
+  apply_settings(app, true);
+}
+
 static void send_hello(gadget_app_t *app, uint64_t now) {
-  const gadget_board_t *board = app->hal.board;
+  /* As built: the server works out what a rotation or a binding means from there. */
+  const gadget_board_t *board = app->built;
   gadget_caps_t caps = {
+      .rotate = can_rotate(app),
+      .built = board,
       .has_display = board->layout != GADGET_LAYOUT_NONE,
       .w = board->width,
       .h = board->height,
@@ -123,7 +178,13 @@ static void send_hello(gadget_app_t *app, uint64_t now) {
       .speaker = board->speaker && app->hal.audio_out != NULL,
   };
   if (caps.rows < 1) caps.rows = 1;
-  send_frame(app, gadget_encode_hello(app->tx, sizeof(app->tx), app->fw, board->name, &caps), now);
+  size_t length = gadget_encode_hello(app->tx, sizeof(app->tx), app->fw, board->name, &caps);
+  if (length == 0) {
+    /* Better known without its controls than not known at all. */
+    caps.built = NULL;
+    length = gadget_encode_hello(app->tx, sizeof(app->tx), app->fw, board->name, &caps);
+  }
+  send_frame(app, length, now);
 }
 
 static void report_status(gadget_app_t *app, uint64_t now) {
@@ -198,6 +259,7 @@ static void on_frame(gadget_app_t *app, size_t length, uint64_t now) {
   switch (message.type) {
     case GADGET_MSG_THREAD: gadget_model_upsert(&app->model, &message.u.thread, now); break;
     case GADGET_MSG_GONE: gadget_model_remove(&app->model, message.u.gone.id); break;
+    case GADGET_MSG_CONFIG: gadget_app_configure(app, &message.u.config); break;
     case GADGET_MSG_ACK:
       on_ack(app, message.u.ack.id, message.u.ack.ok, message.u.ack.error, now);
       break;
@@ -572,8 +634,143 @@ void gadget_app_idle_hint(gadget_app_t *app, char *out, size_t cap) {
 }
 #endif
 
-static void on_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge, uint64_t now) {
+typedef enum { HOW_PRESS, HOW_TAP, HOW_HOLD } press_how_t;
+
+/* What `input` would do right now, in a word or two, or NULL for nothing. It follows the input
+   handlers above case for case; they act, this only names. */
+static const char *meaning(gadget_app_t *app, gadget_input_t input, press_how_t how,
+                           uint8_t *tone) {
+  gadget_model_t *model = &app->model;
+  const gadget_board_t *board = app->hal.board;
+  gadget_row_t *row = gadget_app_detail_row(app);
+  bool press = how == HOW_PRESS, tap = how == HOW_TAP, hold = how == HOW_HOLD;
+  *tone = GADGET_TONE_PLAIN;
+  if (model->conn == GADGET_CONN_UNPAIRED || model->conn == GADGET_CONN_UPDATE) return NULL;
+  if (row != NULL) {
+    bool asks =
+        row->phase == GADGET_PHASE_APPROVAL && row->request[0] != '\0' && model->can_respond;
+    bool works = row->phase == GADGET_PHASE_WORKING && model->can_stop;
+    bool answers = (input == GADGET_IN_APPROVE && press) || (input == GADGET_IN_OK && hold);
+    bool refuses = (input == GADGET_IN_DECLINE && press) || (input == GADGET_IN_BACK && hold);
+    bool stops = (input == GADGET_IN_STOP && press) || (input == GADGET_IN_BACK && hold);
+    if (asks && answers) {
+      *tone = GADGET_TONE_GOOD;
+      return "Approve";
+    }
+    if ((asks && refuses) || (works && stops)) {
+      *tone = GADGET_TONE_BAD;
+      return asks ? "Decline" : "Stop";
+    }
+    switch (input) {
+      case GADGET_IN_UP: return press && app->scroll > 0 ? "Up" : NULL;
+      case GADGET_IN_DOWN:
+        if (!press || app->scroll_max == 0) return NULL;
+        return app->scroll < app->scroll_max ? "More" : wraps(app) ? "Top" : NULL;
+      case GADGET_IN_BACK: return tap ? "Back" : NULL;
+      case GADGET_IN_LEFT: return press ? "Back" : NULL;
+      case GADGET_IN_OK:
+        return tap && !gadget_board_has_input(board, GADGET_IN_BACK) &&
+                       !gadget_board_has_input(board, GADGET_IN_LEFT)
+                   ? "Back"
+                   : NULL;
+      case GADGET_IN_TALK: return press ? "Summary" : NULL;
+      default: return NULL;
+    }
+  }
+  if (app->view == GADGET_VIEW_BOARD) {
+    bool any = gadget_model_selected_row(model) != NULL;
+    switch (input) {
+      case GADGET_IN_UP: return press && gadget_model_count(model) > 1 ? "Up" : NULL;
+      case GADGET_IN_DOWN: return press && gadget_model_count(model) > 1 ? "Next" : NULL;
+      case GADGET_IN_OK: return tap && any ? "Open" : NULL;
+      case GADGET_IN_RIGHT:
+      case GADGET_IN_APPROVE:
+      case GADGET_IN_DECLINE:
+      case GADGET_IN_STOP: return press && any ? "Open" : NULL;
+      case GADGET_IN_TALK: return press && any ? "Summary" : NULL;
+      case GADGET_IN_BACK: return !hold ? NULL : model->quiet ? "Quiet off" : "Quiet on";
+      default: return NULL;
+    }
+  }
+  switch (input) {
+    case GADGET_IN_UP:
+    case GADGET_IN_DOWN:
+    case GADGET_IN_LEFT:
+    case GADGET_IN_RIGHT:
+    case GADGET_IN_TALK: return press ? "Splash" : NULL;
+    case GADGET_IN_OK:
+    case GADGET_IN_BACK: return tap ? "Threads" : NULL;
+    case GADGET_IN_APPROVE:
+    case GADGET_IN_DECLINE:
+    case GADGET_IN_STOP: return press ? "Threads" : NULL;
+    default: return NULL;
+  }
+}
+
+/* A gesture is a click, so what it does may hang on either end of it. */
+static const char *click_meaning(gadget_app_t *app, gadget_input_t input, uint8_t *tone) {
+  const char *name = meaning(app, input, HOW_PRESS, tone);
+  return name != NULL ? name : meaning(app, input, HOW_TAP, tone);
+}
+
+void gadget_app_press(gadget_app_t *app, gadget_press_view_t *out) {
+  const gadget_press_t *press = &app->controls.press;
+  const gadget_board_t *board = app->hal.board;
+  uint64_t now = now_of(app);
+  uint8_t tone = GADGET_TONE_PLAIN;
+  memset(out, 0, sizeof(*out));
+  if (app->screen_power == GADGET_SCREEN_OFF) return;
+
+  bool lingers = press->done_ms != 0 && now - press->done_ms < GADGET_PRESS_LINGER_MS;
+  if (press->active && (press->down || press->done_ms == 0 || lingers)) {
+    out->visible = true;
+    /* A button that only taps and holds has nothing to count. */
+    if (press->max_taps > 1 && press->gesture != GADGET_CONTROL_LONG) {
+      out->pips = press->taps < press->max_taps ? press->taps : press->max_taps;
+      out->pips_of = press->max_taps;
+    }
+    const char *held_for = NULL;
+    for (int i = 0; press->holds && held_for == NULL && i < board->control_count; i++) {
+      const gadget_control_map_t *map = &board->controls[i];
+      if (map->control == press->control && map->kind == GADGET_CONTROL_LONG) {
+        held_for = click_meaning(app, (gadget_input_t)map->input, &tone);
+      }
+    }
+    uint64_t elapsed = now - press->down_ms;
+    if (press->down && !press->held && held_for != NULL && elapsed >= GADGET_PRESS_GRACE_MS) {
+      out->hold_percent = (uint8_t)(elapsed >= press->hold_ms ? 99 : 1 + elapsed * 98 / press->hold_ms);
+      out->tone = tone;
+      /* Held this long it is no longer one of a run of taps. */
+      out->pips_of = 0;
+    }
+  }
+  /* A plain key says nothing until it is held where holding means something. */
+  for (int i = 0; i < GADGET_IN_COUNT; i++) {
+    if (!app->keys[i].down || app->keys[i].ignore || app->keys[i].held) continue;
+    uint64_t elapsed = now - app->keys[i].since_ms;
+    if (elapsed < GADGET_PRESS_GRACE_MS || meaning(app, (gadget_input_t)i, HOW_HOLD, &tone) == NULL) {
+      continue;
+    }
+    uint32_t hold_ms = gadget_app_hold_ms(app);
+    out->visible = true;
+    out->hold_percent = (uint8_t)(elapsed >= hold_ms ? 99 : 1 + elapsed * 98 / hold_ms);
+    out->tone = tone;
+  }
+  /* A press begun since belongs to the next thing, not to the last one's name. */
+  bool stale = press->active && press->down_ms > app->press_label_ms;
+  if (app->press_label != NULL && !stale && now - app->press_label_ms < GADGET_PRESS_LINGER_MS) {
+    out->visible = true;
+    out->label = app->press_label;
+    out->tone = app->press_tone;
+    if (out->hold_percent == 0 && app->press_held) out->hold_percent = 100;
+  }
+}
+
+static void on_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge, uint8_t gesture,
+                     uint64_t now) {
   bool tap = false;
+  const char *read_as = NULL;
+  uint8_t tone = GADGET_TONE_PLAIN;
   app->last_activity_ms = now;
   app->interact_until_ms = now + GADGET_INTERACTION_MS;
   if (edge == GADGET_EDGE_PRESS) {
@@ -591,6 +788,20 @@ static void on_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge
   }
   if (app->keys[input].ignore) return;
   if (app->model.conn == GADGET_CONN_UNPAIRED || app->model.conn == GADGET_CONN_UPDATE) return;
+
+  /* Named before it is done: doing it can change what the same press would mean. */
+  if (edge == GADGET_EDGE_HOLD) {
+    read_as = meaning(app, input, HOW_HOLD, &tone);
+  } else if (gesture != 0 && edge == GADGET_EDGE_PRESS) {
+    read_as = click_meaning(app, input, &tone);
+  }
+  if (read_as != NULL) {
+    app->press_label = read_as;
+    app->press_tone = tone;
+    app->press_label_ms = now;
+    app->press_held = edge == GADGET_EDGE_HOLD || gesture == GADGET_CONTROL_LONG;
+    gadget_behaviors_blip(&app->behaviors, &app->model, now);
+  }
 
   gadget_row_t *row = gadget_app_detail_row(app);
   if (row != NULL) {
@@ -610,12 +821,14 @@ static void input_tick(gadget_app_t *app, uint64_t now) {
     const gadget_input_source_t *source = app->hal.sources[i];
     if (source != NULL) source->poll(source->ctx, &app->inputs, now);
   }
+  gadget_controls_tick(&app->controls, &app->inputs, now);
   while (gadget_input_pop(&app->inputs, &event)) {
-    on_input(app, (gadget_input_t)event.input, (gadget_edge_t)event.edge, now);
+    on_input(app, (gadget_input_t)event.input, (gadget_edge_t)event.edge, event.gesture, now);
   }
   for (int i = 0; i < GADGET_IN_COUNT; i++) {
-    if (app->keys[i].down && !app->keys[i].held && now - app->keys[i].since_ms >= GADGET_HOLD_MS) {
-      on_input(app, (gadget_input_t)i, GADGET_EDGE_HOLD, now);
+    if (app->keys[i].down && !app->keys[i].held &&
+        now - app->keys[i].since_ms >= gadget_app_hold_ms(app)) {
+      on_input(app, (gadget_input_t)i, GADGET_EDGE_HOLD, 0, now);
     }
   }
 }
@@ -632,7 +845,7 @@ static void power_tick(gadget_app_t *app, uint64_t now) {
     display->set_sleep(display->ctx, true);
   } else {
     if (app->screen_power == GADGET_SCREEN_OFF) display->set_sleep(display->ctx, false);
-    display->set_brightness(display->ctx, power == GADGET_SCREEN_DIM ? GADGET_DIM_PERCENT : 100);
+    display->set_brightness(display->ctx, brightness_of(app, (uint8_t)power));
   }
   app->screen_power = (uint8_t)power;
 #else
@@ -643,8 +856,12 @@ static void power_tick(gadget_app_t *app, uint64_t now) {
 
 void gadget_app_init(gadget_app_t *app, const gadget_hal_t *hal, const char *fw) {
   char quiet[4];
+  char config[GADGET_SETTINGS_TEXT_SIZE];
   memset(app, 0, sizeof(*app));
   app->hal = *hal;
+  app->built = hal->board;
+  app->board = *hal->board;
+  app->hal.board = &app->board;
   app->fw = fw;
   app->next_command_id = 1;
   app->screen_power = GADGET_SCREEN_ON;
@@ -656,6 +873,13 @@ void gadget_app_init(gadget_app_t *app, const gadget_hal_t *hal, const char *fw)
     app->token[0] = '\0';
   }
   app->model.quiet = hal->storage->get(hal->storage->ctx, "quiet", quiet, sizeof(quiet));
+  /* Settings kept by other firmware, or none at all, are the board as it was built. */
+  if (!hal->storage->get(hal->storage->ctx, "config", config, sizeof(config)) ||
+      !gadget_settings_unpack(&app->settings, config)) {
+    gadget_settings_defaults(&app->settings);
+  }
+  apply_settings(app, false);
+  gadget_controls_init(&app->controls, &app->board);
   app->last_activity_ms = now_of(app);
   sync_conn(app);
 }
@@ -739,7 +963,7 @@ void gadget_app_tick(gadget_app_t *app) {
     gadget_model_select(&app->model, 0);
   }
 
-  if (gadget_behaviors_tick(&app->behaviors, &app->model, &app->hal, now)) {
+  if (gadget_behaviors_tick(&app->behaviors, &app->model, &app->hal, &app->settings, now)) {
     app->last_activity_ms = now;
     app->screen_off = false;
   }

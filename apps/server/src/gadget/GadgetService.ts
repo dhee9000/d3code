@@ -1,7 +1,9 @@
 import {
   CommandId,
   EnvironmentId,
+  type Gadget,
   GADGET_ASK_MAX_LENGTH,
+  GADGET_GESTURES_BY_CONTROL_KIND,
   GADGET_LINE_MAX_LENGTH,
   GADGET_PROJECT_MAX_LENGTH,
   GADGET_PROTOCOL_VERSION,
@@ -9,17 +11,18 @@ import {
   GADGET_TEXT_MAX_LENGTH,
   GADGET_THREAD_ID_MAX_LENGTH,
   GADGET_TITLE_MAX_LENGTH,
-  type Gadget,
+  type GadgetCapabilities,
   type GadgetCommand,
   type GadgetDeviceMessage,
   GadgetError,
   type GadgetHello,
   type GadgetId,
+  type GadgetPairingCode,
   type GadgetPairRequest,
   type GadgetPairResult,
-  type GadgetPairingCode,
   type GadgetPhase,
   type GadgetServerMessage,
+  type GadgetSettings,
   type GadgetThreadRow,
   type GadgetUpdateInput,
   MessageId,
@@ -188,6 +191,37 @@ export function selectGadgetRows(
 }
 
 const rowFingerprint = (row: GadgetThreadRow) => JSON.stringify(row);
+
+/**
+ * Why these settings cannot go to a gadget with these capabilities, or null when they can. A
+ * gadget that has never connected has said nothing yet, so nothing is held against it.
+ */
+export function refuseGadgetSettings(
+  settings: GadgetSettings,
+  caps: GadgetCapabilities | null,
+): string | null {
+  const seen = new Set<string>();
+  for (const bind of settings.binds) {
+    // One gesture may do several things: a hold approves on a request and stops a working thread.
+    const key = `${bind.c}:${bind.g}:${bind.a}`;
+    if (seen.has(key)) return "A binding is listed twice.";
+    seen.add(key);
+  }
+  if (caps === null) return null;
+  if (settings.rotation !== 0 && caps.rotate !== true) {
+    return "This gadget cannot turn its screen.";
+  }
+  if (settings.binds.length === 0) return null;
+  if (caps.controls === undefined) return "This gadget's firmware cannot change its controls.";
+  for (const bind of settings.binds) {
+    const control = caps.controls.find((candidate) => candidate.id === bind.c);
+    if (control === undefined) return "This gadget has no such control.";
+    if (!GADGET_GESTURES_BY_CONTROL_KIND[control.kind].includes(bind.g)) {
+      return `A ${control.kind} cannot make that gesture.`;
+    }
+  }
+  return null;
+}
 
 interface Connection {
   readonly gadgetId: GadgetId;
@@ -378,6 +412,8 @@ export const layer = Layer.effect(
         firmware: stored.firmware,
         connected: live !== undefined,
         battery: live?.battery ?? null,
+        settings: GadgetStore.settingsOf(stored),
+        caps: GadgetStore.capabilitiesOf(stored),
       };
     };
 
@@ -508,7 +544,7 @@ export const layer = Layer.effect(
             }),
         );
         yield* store
-          .markSeen(gadget.id, { board: hello.board, firmware: hello.fw })
+          .markSeen(gadget.id, { board: hello.board, firmware: hello.fw, caps: hello.caps })
           .pipe(Effect.ignore);
         yield* Queue.offer(outbound, {
           t: "welcome",
@@ -517,6 +553,13 @@ export const layer = Layer.effect(
           time: Math.floor((yield* nowMs) / 1000),
           offset: yield* localOffsetMinutes,
           can: gadget.permissions,
+        });
+        // Firmware from before settings does not know this frame and drops it.
+        yield* Queue.offer(outbound, {
+          t: "config",
+          ...GadgetStore.settingsOf(
+            yield* store.get(gadget.id).pipe(Effect.orElseSucceed(() => gadget)),
+          ),
         });
         yield* Effect.suspend(() => (boardLoaded ? Effect.void : loadBoard())).pipe(
           boardLock.withPermits(1),
@@ -589,7 +632,25 @@ export const layer = Layer.effect(
       list: Effect.map(store.list, (gadgets) => gadgets.map(toGadget)),
       update: Effect.fn("GadgetService.update")(function* (input) {
         const { id, ...changes } = input;
-        const updated = yield* store.write({ ...(yield* store.get(id)), ...changes });
+        const stored = yield* store.get(id);
+        if (changes.settings !== undefined) {
+          const refusal = refuseGadgetSettings(
+            changes.settings,
+            GadgetStore.capabilitiesOf(stored),
+          );
+          if (refusal !== null) {
+            return yield* new GadgetError({ reason: "invalid", message: refusal });
+          }
+        }
+        const updated = yield* store.write({ ...stored, ...changes });
+        if (changes.settings !== undefined) {
+          const config: GadgetServerMessage = { t: "config", ...changes.settings };
+          yield* Effect.forEach(
+            [...connections].filter((connection) => connection.gadgetId === id),
+            (connection) => Queue.offer(connection.outbound, config),
+            { discard: true },
+          );
+        }
         yield* notify;
         return toGadget(updated);
       }),

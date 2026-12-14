@@ -28,6 +28,8 @@ extern const gadget_ui_layout_t gadget_ui_tall;
 extern const gadget_ui_layout_t gadget_ui_round;
 extern const gadget_ui_layout_t gadget_ui_wide;
 
+/* Shows the press being made, if one is, over whatever else is on screen. */
+void ui_press_render(gadget_ui_t *ui);
 /* Draws the idle face while the app is showing it. False when it is not, and the screens are due. */
 bool ui_idle_render(gadget_ui_t *ui);
 
@@ -75,7 +77,7 @@ typedef struct {
   const char *text;
   lv_color_t color;
   gadget_input_t input;
-  bool hold; /* answers only after a finger has stayed on it for GADGET_HOLD_MS */
+  bool hold; /* answers only after a finger has stayed on it for the app's hold time */
 } ui_action_t;
 
 /* The touch buttons for `row` as things stand, left to right. Returns how many, at most two. */

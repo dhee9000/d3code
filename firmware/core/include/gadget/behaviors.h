@@ -3,6 +3,7 @@
 
 #include "gadget/hal.h"
 #include "gadget/model.h"
+#include "gadget/settings.h"
 
 /* What the gadget as a whole is asking for, least urgent first. */
 typedef enum {
@@ -30,7 +31,6 @@ typedef struct {
 } gadget_pattern_t;
 
 typedef struct {
-  uint8_t r, g, b;
   gadget_pattern_t led;
   gadget_pattern_t haptic; /* played once when a thread enters the state, by motor and buzzer */
   uint32_t remind_ms;      /* replays the haptic this often until the thread is seen; 0 never */
@@ -58,13 +58,20 @@ typedef struct {
   uint8_t haptic_level;
   uint16_t tone_hz, tone_now_hz;
   uint64_t reminded_ms;
+  uint64_t blip_until_ms;
 } gadget_behaviors_t;
 
 void gadget_behaviors_init(gadget_behaviors_t *behaviors);
-/* Drives the LED, motor, buzzer and earcons. True when something new wants the owner, which is a
-   reason to wake the screen. */
+/* Drives the LED, motor, buzzer and earcons, in the owner's colours and at the owner's
+   brightness. True when something new wants the owner, which is a reason to wake the screen. */
 bool gadget_behaviors_tick(gadget_behaviors_t *behaviors, gadget_model_t *model,
-                           const gadget_hal_t *hal, uint64_t now_ms);
+                           const gadget_hal_t *hal, const gadget_settings_t *settings,
+                           uint64_t now_ms);
+/* A press was understood: the lightest tick of the motor and a blink of the light. */
+void gadget_behaviors_blip(gadget_behaviors_t *behaviors, const gadget_model_t *model,
+                           uint64_t now_ms);
+/* The settings colour an attention state is shown in. */
+gadget_color_t gadget_attention_color(gadget_attention_t kind);
 
 typedef enum { GADGET_SCREEN_ON, GADGET_SCREEN_DIM, GADGET_SCREEN_OFF } gadget_screen_power_t;
 

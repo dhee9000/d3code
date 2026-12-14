@@ -15868,7 +15868,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -23353,7 +23362,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " subagent running"], "other": [["count"], " subagents running"] }
+      {
+        "one": [["count"], " subagent running"],
+        "other": [["count"], " subagents running"]
+      }
     ]
   ],
   "d9923c1b9b9b32f5": "Move",
@@ -23460,7 +23472,14 @@
   "569603544cd8888c": [
     "För simulatorn kör du",
     " ",
-    { "t": "code", "i": 1, "c": { "i": 2, "v": "v" } }
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
   ],
   "c99799f32637c7c3": "Ny kod",
   "e5d9ea3cf719e3f3": "Byt namn på gadgeten",
@@ -23478,5 +23497,68 @@
   "321253cf493aac79": "Anslut en miljö för att hantera dess gadgetar.",
   "7d9beea2ae68cf23": "Gadgetar",
   "ab2d697e7dc969f0": "Companion-gadgetar",
-  "8d8ffbb237d5c711": "gadget hårdvara enhet mikrokontroller esp32 parkoppla parkopplingskod godkänn knapp skärm"
+  "165e45fdc634d43f": "Har en fråga",
+  "ce7a4e632c42c682": "Klar",
+  "81ec245bc21107c8": "Misslyckades",
+  "e2175250f61fd76e": "Offline",
+  "692d4035a0873cb8": "Inte parkopplad",
+  "34ed59d62d9c4465": "Lättare att skilja åt",
+  "f480c00205a1fe7b": "Varm, för natten",
+  "4516de62c67df059": "Bara när något behöver dig",
+  "c61010e912eb1288": "Även medan trådar arbetar",
+  "809a4d2f9314b6cf": "Av",
+  "f75dbad5c9703eea": "Andas",
+  "6b2d77fcacfb1b1a": "Blinka",
+  "e325aef2cc58c7fe": "Fast sken",
+  "6a9ec2835bd5c989": "Vänster",
+  "e06a4523b79f2700": "Höger",
+  "4b388dad3737ea8f": "Öppna eller välj",
+  "c2abbfb8d073e4ed": "Godkänn",
+  "6da88f66077dd9dd": "Avvisa",
+  "2b8b1f5b2502bc2e": "Stoppa tråden",
+  "af9bccf9c9bf36b6": "Tala",
+  "d5f9006c11150a74": "Stäng av skärmen",
+  "061f998677c18bf0": "Tryck",
+  "56d398cdfe4d9e9f": "Trippeltryck",
+  "38b75766ee205b94": "Håll in",
+  "7995279f6b7c0d32": "Vrid medurs",
+  "09188028716edc31": "Vrid moturs",
+  "ffbd740ab36c1f3d": ["Färg för ", ["label"], ": #", ["value"]],
+  "44b9ef1a72f4f94c": ["Färg för ", ["label"], " som hex"],
+  "6dc9d6e02d1dcb39": "Förhandsvisning av gadgeten med de här inställningarna",
+  "78c4c262f1d16f64": "Inget",
+  "38b9653646d9f760": [["label"], ": ", ["summary"]],
+  "1242ee8716274269": "Egen",
+  "b4b057e3e0492758": "Åt vilket håll du håller eller ställer gadgeten.",
+  "91487dd1caaadaac": "Skärmens ljusstyrka",
+  "34706a18dba50966": "Lampans ljusstyrka",
+  "93003b8b0666d70d": "När lampan lyser",
+  "6331e77eda4bdc63": "Hur den får din uppmärksamhet",
+  "21851f085c6e2ee4": "Peka på förhandsvisningen för att se den röra sig.",
+  "08af4610336fdc43": "Färgtema",
+  "0bd0b37712c2e586": "Både lampan och skärmen använder de här färgerna.",
+  "1cf9f25d8d939ad2": "Ingen knapp flyttar genom trådlistan eller öppnar en tråd. Utan pekskärm går gadgeten bara att titta på.",
+  "a42a7856356ceb73": "Ingen knapp öppnar en tråd. Utan pekskärm går det inte att svara på förfrågningar från gadgeten.",
+  "706ac59043b9d600": "Ingen knapp flyttar genom trådlistan. Utan pekskärm går bara den första tråden att öppna.",
+  "77ecd85cb07c80ab": "Hastighet för dubbel- och trippeltryck",
+  "1241533133dac149": "Den längsta pausen mellan tryck som fortfarande räknas som en gest. Längre är lättare att träffa och gör att ett enkelt tryck svarar senare.",
+  "438aadb41859ad6a": "Hålltid",
+  "f8a5e563ffb489e8": "Hur länge en knapp hålls nere innan det räknas som att hålla in.",
+  "6672c98e37896ea2": "Studsfilter",
+  "f5d01fdaf8a4dfd2": "Höj värdet om ett tryck ibland räknas som två. Sänk det om snabba tryck missas.",
+  "f3a169f6fc98a94d": "Stående",
+  "4181db438e0294b6": "Liggande",
+  "6415bb966f898f77": "Stående, upp och ner",
+  "bc5125d1ba16fca9": "Liggande, upp och ner",
+  "2ea4e95616c4c9ad": "En gest kan göra mer än en sak. Gadgeten gör den som passar skärmen den visar.",
+  "52603b09c5cd3a82": "Skärm, lampa och knappar",
+  "e93ce08684aeeecd": "De här inställningarna visas när gadgeten har anslutit en gång.",
+  "f7dc51ac9114f0c4": "Skärm",
+  "8d4b63227d9f1767": "Lampa och färger",
+  "11fca66161ec3a6f": "Färger",
+  "28a2f7b37cc6fad8": "Återställ färger",
+  "6e48cb81367e8195": "Knappar",
+  "4b41dce097d2075b": "Återställ till kortets standard",
+  "eef43b30594eabf6": "Vad du än binder till Godkänn kräver ett godkännande fortfarande att förfrågan är öppen på gadgetens skärm och att du håller in.",
+  "ea9a28dc5791f43b": "gadget hårdvara enhet mikrokontroller esp32 parkoppla parkopplingskod godkänn knapp skärm orientering rotera liggande stående ljusstyrka lampa led färg tema dubbeltryck håll in studs"
 }

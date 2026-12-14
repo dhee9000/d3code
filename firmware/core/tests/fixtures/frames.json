@@ -48,6 +48,82 @@
       }
     },
     {
+      "t": "config",
+      "rotation": 1,
+      "screen": 80,
+      "led": {
+        "brightness": 35,
+        "show": "all",
+        "pattern": "blink"
+      },
+      "colors": {
+        "working": "3b9dff",
+        "approval": "ffb000",
+        "input": "a674ff",
+        "done": "2ecc71",
+        "failed": "ff5a52",
+        "offline": "5b6370",
+        "unpaired": "f2f4f7"
+      },
+      "press": {
+        "multiMs": 350,
+        "holdMs": 700,
+        "debounceMs": 25
+      },
+      "binds": [
+        {
+          "c": 9,
+          "g": "tap",
+          "a": "down"
+        },
+        {
+          "c": 9,
+          "g": "double",
+          "a": "ok"
+        },
+        {
+          "c": 9,
+          "g": "triple",
+          "a": "decline"
+        },
+        {
+          "c": 9,
+          "g": "hold",
+          "a": "approve"
+        },
+        {
+          "c": 2,
+          "g": "cw",
+          "a": "none"
+        }
+      ]
+    },
+    {
+      "t": "config",
+      "rotation": 0,
+      "screen": 100,
+      "led": {
+        "brightness": 60,
+        "show": "attention",
+        "pattern": "breathe"
+      },
+      "colors": {
+        "working": "3b9dff",
+        "approval": "ffb000",
+        "input": "a674ff",
+        "done": "2ecc71",
+        "failed": "ff5a52",
+        "offline": "5b6370",
+        "unpaired": "f2f4f7"
+      },
+      "press": {
+        "multiMs": 300,
+        "holdMs": 600,
+        "debounceMs": 20
+      },
+      "binds": []
+    },
+    {
       "t": "gone",
       "id": "thread-2"
     },
@@ -93,6 +169,60 @@
         "haptic": true,
         "mic": false,
         "speaker": false
+      }
+    },
+    {
+      "t": "hello",
+      "v": 1,
+      "fw": "0.2.0",
+      "board": "m5stack-dial",
+      "caps": {
+        "display": {
+          "w": 240,
+          "h": 240,
+          "color": true,
+          "round": true
+        },
+        "rows": 4,
+        "led": false,
+        "haptic": false,
+        "mic": false,
+        "speaker": false,
+        "rotate": true,
+        "controls": [
+          {
+            "id": 42,
+            "kind": "button",
+            "label": "Press"
+          },
+          {
+            "id": 1,
+            "kind": "dial",
+            "label": "Dial"
+          }
+        ],
+        "binds": [
+          {
+            "c": 42,
+            "g": "tap",
+            "a": "ok"
+          },
+          {
+            "c": 42,
+            "g": "hold",
+            "a": "approve"
+          },
+          {
+            "c": 1,
+            "g": "cw",
+            "a": "down"
+          },
+          {
+            "c": 1,
+            "g": "ccw",
+            "a": "up"
+          }
+        ]
       }
     },
     {

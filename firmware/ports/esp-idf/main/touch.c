@@ -43,8 +43,19 @@ static void read_pointer(lv_indev_t *indev, lv_indev_data_t *data) {
     }
     if (x >= GADGET_BOARD_DISPLAY_W) x = GADGET_BOARD_DISPLAY_W - 1;
     if (y >= GADGET_BOARD_DISPLAY_H) y = GADGET_BOARD_DISPLAY_H - 1;
-    touch.point.x = GADGET_TOUCH_MIRROR_X ? GADGET_BOARD_DISPLAY_W - 1 - x : x;
-    touch.point.y = GADGET_TOUCH_MIRROR_Y ? GADGET_BOARD_DISPLAY_H - 1 - y : y;
+    int32_t across = GADGET_TOUCH_MIRROR_X ? GADGET_BOARD_DISPLAY_W - 1 - x : x;
+    int32_t down = GADGET_TOUCH_MIRROR_Y ? GADGET_BOARD_DISPLAY_H - 1 - y : y;
+    /* The glass does not turn with the picture: a finger is found on the panel as built, then
+       placed in the picture as the owner has turned it. */
+    switch (display_rotation()) {
+      case 1: touch.point = (lv_point_t){down, GADGET_BOARD_DISPLAY_W - 1 - across}; break;
+      case 2:
+        touch.point = (lv_point_t){GADGET_BOARD_DISPLAY_W - 1 - across,
+                                   GADGET_BOARD_DISPLAY_H - 1 - down};
+        break;
+      case 3: touch.point = (lv_point_t){GADGET_BOARD_DISPLAY_H - 1 - down, across}; break;
+      default: touch.point = (lv_point_t){across, down}; break;
+    }
     /* The app ignores the press that wakes a dark screen, whatever key it is; the rest of this
        touch is kept from LVGL so it cannot land on a button nobody could see. */
     if (display_asleep() && !touch.swallowed) {

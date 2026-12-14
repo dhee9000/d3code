@@ -17298,7 +17298,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25162,7 +25167,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " subagent running"], "other": [["count"], " subagents running"] }
+      {
+        "one": [["count"], " subagent running"],
+        "other": [["count"], " subagents running"]
+      }
     ]
   ],
   "d9923c1b9b9b32f5": "Move",
@@ -25269,7 +25277,14 @@
   "569603544cd8888c": [
     "W symulatorze uruchom",
     " ",
-    { "t": "code", "i": 1, "c": { "i": 2, "v": "v" } }
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
   ],
   "c99799f32637c7c3": "Nowy kod",
   "e5d9ea3cf719e3f3": "Zmień nazwę gadżetu",
@@ -25287,5 +25302,68 @@
   "321253cf493aac79": "Połącz środowisko, aby zarządzać jego gadżetami.",
   "7d9beea2ae68cf23": "Gadżety",
   "ab2d697e7dc969f0": "Gadżety towarzyszące",
-  "8d8ffbb237d5c711": "gadget gadżet sprzęt urządzenie mikrokontroler esp32 parowanie kod parowania zatwierdź przycisk wyświetlacz"
+  "165e45fdc634d43f": "Ma pytanie",
+  "ce7a4e632c42c682": "Gotowe",
+  "81ec245bc21107c8": "Niepowodzenie",
+  "e2175250f61fd76e": "Offline",
+  "692d4035a0873cb8": "Niesparowany",
+  "34ed59d62d9c4465": "Łatwiejsze do odróżnienia",
+  "f480c00205a1fe7b": "Ciepły, na noc",
+  "4516de62c67df059": "Tylko gdy coś cię potrzebuje",
+  "c61010e912eb1288": "Także gdy wątki pracują",
+  "809a4d2f9314b6cf": "Wyłączone",
+  "f75dbad5c9703eea": "Oddychanie",
+  "6b2d77fcacfb1b1a": "Miganie",
+  "e325aef2cc58c7fe": "Stałe",
+  "6a9ec2835bd5c989": "W lewo",
+  "e06a4523b79f2700": "W prawo",
+  "4b388dad3737ea8f": "Otwórz lub wybierz",
+  "c2abbfb8d073e4ed": "Zatwierdź",
+  "6da88f66077dd9dd": "Odrzuć",
+  "2b8b1f5b2502bc2e": "Zatrzymaj wątek",
+  "af9bccf9c9bf36b6": "Mów",
+  "d5f9006c11150a74": "Wyłącz ekran",
+  "061f998677c18bf0": "Naciśnięcie",
+  "56d398cdfe4d9e9f": "Potrójne naciśnięcie",
+  "38b75766ee205b94": "Przytrzymanie",
+  "7995279f6b7c0d32": "Obrót w prawo",
+  "09188028716edc31": "Obrót w lewo",
+  "ffbd740ab36c1f3d": ["Kolor – ", ["label"], ": #", ["value"]],
+  "44b9ef1a72f4f94c": ["Kolor – ", ["label"], " (szesnastkowo)"],
+  "6dc9d6e02d1dcb39": "Podgląd gadżetu z tymi ustawieniami",
+  "78c4c262f1d16f64": "Nic",
+  "38b9653646d9f760": [["label"], ": ", ["summary"]],
+  "1242ee8716274269": "Własny",
+  "b4b057e3e0492758": "W którą stronę trzymasz lub stawiasz gadżet.",
+  "91487dd1caaadaac": "Jasność ekranu",
+  "34706a18dba50966": "Jasność światła",
+  "93003b8b0666d70d": "Kiedy światło się świeci",
+  "6331e77eda4bdc63": "Jak zwraca twoją uwagę",
+  "21851f085c6e2ee4": "Wskaż podgląd, aby zobaczyć ruch.",
+  "08af4610336fdc43": "Motyw kolorów",
+  "0bd0b37712c2e586": "Światło i ekran używają tych samych kolorów.",
+  "1cf9f25d8d939ad2": "Żaden przycisk nie przechodzi po liście wątków ani nie otwiera wątku. Bez ekranu dotykowego gadżet można tylko obserwować.",
+  "a42a7856356ceb73": "Żaden przycisk nie otwiera wątku. Bez ekranu dotykowego nie da się odpowiadać na prośby z gadżetu.",
+  "706ac59043b9d600": "Żaden przycisk nie przechodzi po liście wątków. Bez ekranu dotykowego można otworzyć tylko pierwszy wątek.",
+  "77ecd85cb07c80ab": "Szybkość podwójnego i potrójnego naciśnięcia",
+  "1241533133dac149": "Najdłuższa przerwa między naciśnięciami, która nadal liczy się jako jeden gest. Dłuższa jest łatwiejsza do trafienia, ale pojedyncze naciśnięcie reaguje później.",
+  "438aadb41859ad6a": "Czas przytrzymania",
+  "f8a5e563ffb489e8": "Jak długo przycisk musi być wciśnięty, zanim zostanie uznany za przytrzymanie.",
+  "6672c98e37896ea2": "Filtr drgań styków",
+  "f5d01fdaf8a4dfd2": "Zwiększ, jeśli jedno naciśnięcie czasem liczy się jako dwa. Zmniejsz, jeśli szybkie naciśnięcia są pomijane.",
+  "f3a169f6fc98a94d": "Pionowo",
+  "4181db438e0294b6": "Poziomo",
+  "6415bb966f898f77": "Pionowo, do góry nogami",
+  "bc5125d1ba16fca9": "Poziomo, do góry nogami",
+  "2ea4e95616c4c9ad": "Gest może robić więcej niż jedną rzecz. Gadżet wykonuje tę, która pasuje do bieżącego ekranu.",
+  "52603b09c5cd3a82": "Ekran, światło i przyciski",
+  "e93ce08684aeeecd": "Te ustawienia pojawią się, gdy gadżet połączy się po raz pierwszy.",
+  "f7dc51ac9114f0c4": "Ekran",
+  "8d4b63227d9f1767": "Światło i kolory",
+  "11fca66161ec3a6f": "Kolory",
+  "28a2f7b37cc6fad8": "Przywróć kolory",
+  "6e48cb81367e8195": "Przyciski",
+  "4b41dce097d2075b": "Przywróć ustawienia płytki",
+  "eef43b30594eabf6": "Cokolwiek przypiszesz do Zatwierdź, zatwierdzenie nadal wymaga otwartej prośby na ekranie gadżetu i przytrzymania.",
+  "ea9a28dc5791f43b": "gadżet sprzęt urządzenie mikrokontroler esp32 parowanie kod parowania zatwierdź przycisk wyświetlacz orientacja obrót poziomo pionowo jasność światło led kolor motyw podwójne naciśnięcie przytrzymanie drgania styków"
 }

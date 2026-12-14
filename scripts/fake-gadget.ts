@@ -68,6 +68,17 @@ export const runGadget = Effect.fn("fakeGadget.run")(function* (input: {
       haptic: true,
       mic: false,
       speaker: false,
+      rotate: true,
+      controls: [
+        { id: 1, kind: "button", label: "Button" },
+        { id: 2, kind: "dial", label: "Dial" },
+      ],
+      binds: [
+        { c: 1, g: "tap", a: "ok" },
+        { c: 1, g: "hold", a: "approve" },
+        { c: 2, g: "cw", a: "down" },
+        { c: 2, g: "ccw", a: "up" },
+      ],
     },
   });
   while (true) {

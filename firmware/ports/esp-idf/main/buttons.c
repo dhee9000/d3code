@@ -1,4 +1,4 @@
-/* Buttons, polled and debounced. A control's number in the board file is its GPIO, or
+/* Buttons, polled and debounced for as long as the owner's settings say. A control's number in the board file is its GPIO, or
    GADGET_CONTROL_EXPANDER(bit) for one behind the I2C expander. */
 
 #include "driver/gpio.h"
@@ -6,10 +6,9 @@
 #include "port.h"
 
 #define MAX_BUTTONS 8
-#define DEBOUNCE_MS 20
 
 static struct {
-  gadget_controls_t controls;
+  gadget_controls_t *controls;
   uint8_t count;
   struct {
     uint8_t gpio;
@@ -32,8 +31,8 @@ static bool pressed(uint8_t control) {
   return (gpio_get_level(control) != 0) != GADGET_BUTTONS_ACTIVE_LOW;
 }
 
-void buttons_start(const gadget_board_t *board) {
-  gadget_controls_init(&buttons.controls, board);
+void buttons_start(const gadget_board_t *board, gadget_controls_t *controls) {
+  buttons.controls = controls;
   for (int i = 0; i < board->control_count; i++) {
     uint8_t gpio = board->controls[i].control;
     int known = 0;
@@ -60,12 +59,12 @@ static void poll(void *ctx, gadget_input_queue_t *queue, uint64_t now_ms) {
       buttons.button[i].raw = raw;
       buttons.button[i].raw_since = now_ms;
     }
-    if (raw != buttons.button[i].down && now_ms - buttons.button[i].raw_since >= DEBOUNCE_MS) {
+    if (raw != buttons.button[i].down &&
+        now_ms - buttons.button[i].raw_since >= buttons.controls->board->debounce_ms) {
       buttons.button[i].down = raw;
-      gadget_controls_button(&buttons.controls, queue, buttons.button[i].gpio, raw, now_ms);
+      gadget_controls_button(buttons.controls, queue, buttons.button[i].gpio, raw, now_ms);
     }
   }
-  gadget_controls_tick(&buttons.controls, queue, now_ms);
 }
 
 const gadget_input_source_t port_buttons = {NULL, poll};

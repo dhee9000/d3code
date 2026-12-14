@@ -2,23 +2,17 @@
 
 #include <string.h>
 
-static const lv_color_t *phase_colors(void) {
-  static lv_color_t colors[GADGET_PHASE_COUNT];
-  colors[GADGET_PHASE_WORKING] = lv_color_hex(0x3B9DFF);
-  colors[GADGET_PHASE_APPROVAL] = UI_WARN;
-  colors[GADGET_PHASE_INPUT] = lv_color_hex(0xA674FF);
-  colors[GADGET_PHASE_DONE] = UI_GOOD;
-  colors[GADGET_PHASE_FAILED] = UI_BAD;
-  return colors;
-}
-
 bool ui_online(const gadget_ui_t *ui) {
   return ui->app->model.conn == GADGET_CONN_ONLINE;
 }
 
 lv_color_t ui_phase_color(const gadget_ui_t *ui, const gadget_row_t *row) {
-  if (!ui_online(ui) || row->stale || row->phase >= GADGET_PHASE_COUNT) return UI_GREY;
-  return phase_colors()[row->phase];
+  /* The owner's colours: the first five are the phases, in order. */
+  const uint32_t *colors = ui->app->settings.colors;
+  if (!ui_online(ui) || row->stale || row->phase >= GADGET_PHASE_COUNT) {
+    return lv_color_hex(colors[GADGET_COLOR_OFFLINE]);
+  }
+  return lv_color_hex(colors[row->phase]);
 }
 
 const char *ui_phase_label(uint8_t phase) {
@@ -399,7 +393,7 @@ static void on_button_held(lv_event_t *event) {
     ui->hold_done = false;
   } else if (code == LV_EVENT_RELEASED) {
     if (!ui->hold_done) lv_label_set_text(lv_obj_get_child(button, 0), "Hold");
-  } else if (!ui->hold_done && lv_tick_elaps(ui->hold_start) >= GADGET_HOLD_MS) {
+  } else if (!ui->hold_done && lv_tick_elaps(ui->hold_start) >= gadget_app_hold_ms(ui->app)) {
     ui->hold_done = true;
     gadget_input_click(&ui->app->inputs, (gadget_input_t)(intptr_t)lv_obj_get_user_data(button));
   }
@@ -418,7 +412,8 @@ lv_obj_t *ui_button(gadget_ui_t *ui, lv_obj_t *parent, const ui_action_t *action
     ui_click_sends(ui, button, action->input);
     return button;
   }
-  lv_style_transition_dsc_init(&fill, filled, lv_anim_path_linear, GADGET_HOLD_MS, 0, NULL);
+  lv_style_transition_dsc_init(&fill, filled, lv_anim_path_linear, gadget_app_hold_ms(ui->app), 0,
+                               NULL);
   lv_style_transition_dsc_init(&drain, filled, lv_anim_path_linear, 150, 0, NULL);
   lv_obj_set_style_transition(button, &drain, 0);
   lv_obj_set_style_transition(button, &fill, LV_STATE_PRESSED);
@@ -469,6 +464,13 @@ void gadget_ui_render(gadget_ui_t *ui) {
       ui->drawn = false;
     }
   }
+  /* Turned on its side the panel is another shape, and everything is laid out again. */
+  int32_t width = lv_display_get_horizontal_resolution(NULL);
+  if (width != ui->width) {
+    ui->width = width;
+    ui->drawn = false;
+  }
+  ui_press_render(ui);
   /* The idle face draws itself, frame by frame. */
   if (ui_idle_render(ui)) return;
   if (ui->drawn && ui->revision == app->model.revision) return;

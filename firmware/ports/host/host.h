@@ -32,6 +32,7 @@ typedef struct {
 extern host_state_t host;
 
 extern const gadget_board_t host_board_tall;
+extern const gadget_board_t host_board_one_button;
 extern const gadget_board_t host_board_tall_touch;
 extern const gadget_board_t host_board_wide;
 extern const gadget_board_t host_board_round;
@@ -62,6 +63,9 @@ bool demo_load(const char *fixtures_path);
 bool demo_command(const char *verb);
 
 bool screen_open(const gadget_board_t *board, bool headless);
+/* Shows the picture as the owner would hold the gadget to read it: a panel turned a quarter
+   swaps its width and height. Half a turn looks the same here. */
+void screen_rotate(uint8_t quarter_turns);
 /* Handles window events. False once the window is closed. */
 bool screen_pump(gadget_controls_t *controls, gadget_input_queue_t *queue);
 /* A finger for the script, where the window has the mouse. */

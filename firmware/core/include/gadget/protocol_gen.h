@@ -31,9 +31,35 @@ typedef enum {
 } gadget_phase_t;
 #define GADGET_PHASE_NAMES { "working", "approval", "input", "done", "failed" }
 
+/* Settings: limits, and the board's own values until the server says otherwise. */
+#define GADGET_MAX_CONTROLS 8
+#define GADGET_MAX_BINDINGS 24
+#define GADGET_CONTROL_LABEL_SIZE 65
+#define GADGET_MULTI_MS_MIN 150
+#define GADGET_MULTI_MS_MAX 600
+#define GADGET_MULTI_MS_DEFAULT 300
+#define GADGET_HOLD_MS_MIN 350
+#define GADGET_HOLD_MS_MAX 1500
+#define GADGET_HOLD_MS_DEFAULT 600
+#define GADGET_DEBOUNCE_MS_MIN 5
+#define GADGET_DEBOUNCE_MS_MAX 80
+#define GADGET_DEBOUNCE_MS_DEFAULT 20
+#define GADGET_SCREEN_PERCENT_DEFAULT 100
+#define GADGET_LED_PERCENT_DEFAULT 60
+
+/* The names the wire uses, each in the order of its schema; the index is the enum value. */
+#define GADGET_ACTION_NAMES { "none", "up", "down", "left", "right", "ok", "back", "talk", "approve", "decline", "stop", "sleep" }
+#define GADGET_GESTURE_NAMES { "tap", "double", "triple", "hold", "cw", "ccw" }
+#define GADGET_CONTROL_KIND_NAMES { "button", "dial" }
+#define GADGET_LED_SHOW_NAMES { "off", "attention", "all" }
+#define GADGET_LED_PATTERN_NAMES { "solid", "breathe", "blink" }
+#define GADGET_COLOR_NAMES { "working", "approval", "input", "done", "failed", "offline", "unpaired" }
+#define GADGET_COLOR_DEFAULTS { 0x3B9DFF, 0xFFB000, 0xA674FF, 0x2ECC71, 0xFF5A52, 0x5B6370, 0xF2F4F7 }
+
 /* The `t` of each frame the server sends. */
 #define GADGET_SERVER_WELCOME "welcome"
 #define GADGET_SERVER_BYE "bye"
+#define GADGET_SERVER_CONFIG "config"
 #define GADGET_SERVER_THREAD "thread"
 #define GADGET_SERVER_GONE "gone"
 #define GADGET_SERVER_ACK "ack"

@@ -144,7 +144,14 @@ static void display_sleep(void *ctx, bool asleep) {
   host_log("display: %s", asleep ? "off" : "on");
 }
 
-const gadget_display_hal_t host_display = {NULL, display_brightness, display_sleep};
+static void display_rotation(void *ctx, uint8_t quarter_turns) {
+  (void)ctx;
+  host_log("display: turned %d", quarter_turns * 90);
+  screen_rotate(quarter_turns);
+}
+
+const gadget_display_hal_t host_display = {NULL, display_brightness, display_sleep,
+                                           display_rotation};
 
 static void led_set(void *ctx, uint8_t r, uint8_t g, uint8_t b) {
   static uint8_t logged[3];

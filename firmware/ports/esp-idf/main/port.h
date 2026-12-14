@@ -18,12 +18,19 @@
 #ifndef GADGET_LCD_MIRROR_Y
 #define GADGET_LCD_MIRROR_Y 0
 #endif
-/* Turning the picture: SWAP_XY lays it on its side, FLIP turns it half way round. */
+/* How the panel is mounted on the board as built: these three make its picture upright with no
+   rotation set. The owner's rotation is worked out on top of them. */
 #ifndef GADGET_LCD_SWAP_XY
 #define GADGET_LCD_SWAP_XY 0
 #endif
-#ifndef GADGET_LCD_FLIP
-#define GADGET_LCD_FLIP 0
+/* Whether the picture can be turned in quarter turns: the plain SPI panels can, through the
+   controller's own scan direction. A board says 0 to pin it. */
+#ifndef GADGET_LCD_ROTATES
+#ifdef GADGET_PIN_LCD_DC
+#define GADGET_LCD_ROTATES 1
+#else
+#define GADGET_LCD_ROTATES 0
+#endif
 #endif
 #ifndef GADGET_LCD_EVEN_AREAS
 #define GADGET_LCD_EVEN_AREAS 0
@@ -46,13 +53,17 @@ void storage_erase(void);
 void led_start(void);
 void haptic_start(void);
 void buzzer_start(void);
-void buttons_start(const gadget_board_t *board);
-void encoder_start(const gadget_board_t *board);
+/* Both read the board as built for what is wired where, and feed the app's controls, which know
+   what each press means now. Call after the app is up. */
+void buttons_start(const gadget_board_t *built, gadget_controls_t *controls);
+void encoder_start(gadget_controls_t *controls);
 void transport_start(void);
 
 /* Starts LVGL on the board's panel with the backlight off, so the first frame is never noise. */
 void display_start(void);
 bool display_asleep(void);
+/* Quarter turns clockwise the picture is turned by, for touch to follow. */
+uint8_t display_rotation(void);
 
 void wifi_start(void);
 bool wifi_configured(void);

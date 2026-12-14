@@ -106,6 +106,13 @@ static esp_err_t mirror(esp_lcd_panel_t *panel, bool x, bool y) {
   return esp_lcd_panel_io_tx_param(jd9853.io, LCD_CMD_MADCTL, &jd9853.madctl, 1);
 }
 
+static esp_err_t swap_xy(esp_lcd_panel_t *panel, bool swap) {
+  (void)panel;
+  jd9853.madctl &= (uint8_t)~LCD_CMD_MV_BIT;
+  jd9853.madctl |= (uint8_t)(swap ? LCD_CMD_MV_BIT : 0);
+  return esp_lcd_panel_io_tx_param(jd9853.io, LCD_CMD_MADCTL, &jd9853.madctl, 1);
+}
+
 static esp_err_t set_gap(esp_lcd_panel_t *panel, int x, int y) {
   (void)panel;
   jd9853.gap_x = x;
@@ -132,6 +139,7 @@ void board_display_init(board_display_t *out) {
   jd9853.base.draw_bitmap = draw_bitmap;
   jd9853.base.invert_color = invert_color;
   jd9853.base.mirror = mirror;
+  jd9853.base.swap_xy = swap_xy;
   jd9853.base.set_gap = set_gap;
   jd9853.base.disp_on_off = disp_on_off;
   out->panel = &jd9853.base;

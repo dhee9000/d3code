@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "gadget/protocol_gen.h"
+#include "gadget/settings.h"
 
 typedef enum {
   GADGET_MSG_WELCOME,
@@ -14,7 +15,8 @@ typedef enum {
   GADGET_MSG_GONE,
   GADGET_MSG_ACK,
   GADGET_MSG_SUMMARY,
-  GADGET_MSG_PING
+  GADGET_MSG_PING,
+  GADGET_MSG_CONFIG
 } gadget_msg_type_t;
 
 typedef enum { GADGET_BYE_VERSION, GADGET_BYE_REVOKED, GADGET_BYE_INVALID } gadget_bye_reason_t;
@@ -60,6 +62,8 @@ typedef struct {
       const char *thread;
       const char *text;
     } summary;
+    /* Whole, with the defaults for anything the frame left out and every number in range. */
+    gadget_settings_t config;
   } u;
 } gadget_server_msg_t;
 
@@ -76,6 +80,9 @@ typedef struct {
   bool color, round;
   int rows;
   bool led, haptic, mic, speaker;
+  bool rotate;
+  /* The board as built, to list its controls and what they do unasked. NULL leaves them out. */
+  const gadget_board_t *built;
 } gadget_caps_t;
 
 typedef enum {

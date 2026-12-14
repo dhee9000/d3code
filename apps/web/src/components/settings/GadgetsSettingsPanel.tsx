@@ -12,13 +12,14 @@ import {
   type Gadget,
   type GadgetPairingCode,
   type GadgetPermissions,
+  type GadgetSettings,
   type GadgetUpdateInput,
   type ProjectId,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
 import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from "lucide-react";
 import { T, Var, msg, part, plural, useGT, useMessages } from "gt-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { m as resolveMessage } from "~/i18n/messages";
@@ -53,6 +54,7 @@ import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { GadgetDeviceSettings } from "./GadgetDeviceSettings";
 import { useSearchableSetting } from "./settingsSearch";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useAccessEnvironment } from "./useAccessEnvironment";
@@ -361,6 +363,20 @@ function GadgetRow({
     return false;
   };
 
+  // Settings are saved while a slider moves, so they neither block the row nor land out of order.
+  const latestSettingsSave = useRef(0);
+  const saveSettings = async (settings: GadgetSettings) => {
+    const mine = ++latestSettingsSave.current;
+    const result = await updateGadget({ environmentId, input: { id: gadget.id, settings } });
+    if (mine !== latestSettingsSave.current) return;
+    if (result._tag === "Success") {
+      setSaved({ gadget: result.value, at: Date.now() });
+      onChanged();
+      return;
+    }
+    reportGadgetFailure(gt`Could not update ${{ name: gadget.name }}`, result);
+  };
+
   const rename = async (name: string) => {
     if (await update({ name })) setIsRenameOpen(false);
   };
@@ -484,6 +500,7 @@ function GadgetRow({
             onChange={(projectIds) => void update({ projectIds })}
           />
         </div>
+        <GadgetDeviceSettings gadget={gadget} disabled={isBusy} onSave={saveSettings} />
       </div>
       {isRenameOpen ? (
         <RenameGadgetDialog

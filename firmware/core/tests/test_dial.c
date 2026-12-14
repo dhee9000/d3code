@@ -8,7 +8,6 @@
 #include "test.h"
 
 static gadget_app_t app;
-static gadget_controls_t controls;
 static int ask_steps;
 
 #define WELCOME                                                                                 \
@@ -23,7 +22,6 @@ static int ask_steps;
 
 static void run(uint64_t ms) {
   for (uint64_t end = fake.now + ms;; fake.now += 10) {
-    gadget_controls_tick(&controls, &app.inputs, fake.now);
     gadget_app_tick(&app);
     if (gadget_app_detail_row(&app) != NULL) {
       gadget_app_ask_shown(&app, gadget_app_detail_row(&app), ask_steps);
@@ -33,12 +31,12 @@ static void run(uint64_t ms) {
 }
 
 static void turn(int detents) {
-  gadget_controls_turn(&controls, &app.inputs, GADGET_PIN_ENCODER_A, detents);
+  gadget_controls_turn(&app.controls, &app.inputs, GADGET_PIN_ENCODER_A, detents);
   run(0);
 }
 
 static void dial(bool down) {
-  gadget_controls_button(&controls, &app.inputs, GADGET_PIN_DIAL, down, fake.now);
+  gadget_controls_button(&app.controls, &app.inputs, GADGET_PIN_DIAL, down, fake.now);
   run(0);
 }
 
@@ -80,7 +78,6 @@ int main(void) {
   fake_set(NULL, "url", "http://127.0.0.1:1");
   fake_set(NULL, "token", "gdt_test");
   gadget_app_init(&app, &hal, "0.1.0");
-  gadget_controls_init(&controls, hal.board);
   CHECK(hal.board->touch && hal.board->buzzer && !hal.board->speaker);
   CHECK(gadget_board_has_input(hal.board, GADGET_IN_UP));
   CHECK(gadget_board_has_input(hal.board, GADGET_IN_DECLINE));

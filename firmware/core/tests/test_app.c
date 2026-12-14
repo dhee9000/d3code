@@ -456,7 +456,11 @@ static const gadget_control_map_t one_button_map[] = {
     {KNOB, GADGET_CONTROL_TURN_CCW, GADGET_IN_UP, "Turn"},
 };
 static const gadget_board_t one_button = {
-    .name = "one-button", .controls = one_button_map, .control_count = 5};
+    .name = "one-button",
+    .controls = one_button_map,
+    .control_count = 5,
+    .multi_ms = GADGET_DOUBLE_TAP_MS,
+    .hold_ms = GADGET_LONG_PRESS_MS};
 
 static int drain(gadget_input_queue_t *queue, char *out) {
   static const char letters[] = "UDLROBTAXS";
