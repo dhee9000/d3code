@@ -1,0 +1,5 @@
+set(GADGET_IDF_TARGET esp32s3)
+set(GADGET_SDKCONFIG sdkconfig.flash-8mb)
+set(GADGET_PANEL gc9a01)
+set(GADGET_TOUCH ft5x06)
+set(GADGET_DRIVERS i2c encoder buzzer)

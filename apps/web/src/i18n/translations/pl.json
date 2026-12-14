@@ -17298,7 +17298,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25224,7 +25229,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " subagent running"], "other": [["count"], " subagents running"] }
+      {
+        "one": [["count"], " subagent running"],
+        "other": [["count"], " subagents running"]
+      }
     ]
   ],
   "d9923c1b9b9b32f5": "Move",
@@ -25317,5 +25325,64 @@
   "75ba5a44031a7805": "gamepad bluetooth 8bitdo buttons remote away from keyboard companion",
   "ca58bb8b31038e0a": "gamepad bindings map button hold press learn",
   "f85aace158832b28": "speech voice read aloud announce text to speech tts rate",
-  "66eb8e46913b633c": "Board"
+  "66eb8e46913b633c": "Board",
+  "23bd4ad3075dc555": "Zatwierdzanie i odrzucanie próśb",
+  "3e1c304458fa07a9": "Odpowiadaj z gadżetu na prośby agenta o zatwierdzenie.",
+  "2217dea746ba520b": "Zatrzymywanie wątków",
+  "876854ca3c3a6432": "Przerwij z gadżetu działający wątek.",
+  "036f5621ab9f9a3a": "Wysyłanie podyktowanych wiadomości",
+  "6aec103d15a80e7f": "Pozwala gadżetowi wpisywać tekst do Twoich wątków, na przykład wiadomość wypowiedzianą do jego mikrofonu.",
+  "f6b28677a42b16aa": ["Kod parowania ", ["code"]],
+  "af286a159753f298": "Ten kod wygasł. Pobierz nowy, aby sparować gadżet.",
+  "51a78111f9b7e7e4": ["Ostatnio widziany: ", ["time"]],
+  "b8d9734a18f3b63e": "Nazwa gadżetu",
+  "d254afd826403423": "Zapisz",
+  "a6bcea2324aa16d4": ["Projekty obserwowane przez ten gadżet: ", ["label"]],
+  "7b45a2e8d7b88565": ["Nie udało się zaktualizować: ", ["name"]],
+  "4cb72edcc3f785eb": [
+    "Usunąć ",
+    ["name"],
+    "? Token natychmiast przestanie działać, a gadżet trzeba będzie sparować ponownie, aby znów się połączył."
+  ],
+  "bba3252b2b943b5d": ["Nie udało się usunąć: ", ["name"]],
+  "73e676d8b5fc9429": "Online",
+  "7b1b9aee235c57eb": "Offline",
+  "126f3e38aba502f6": ["Oprogramowanie układowe ", ["version"]],
+  "8c69ac331f557cad": ["Bateria ", ["percent"], "%"],
+  "f0ddf810578b0df5": "Nigdy nie połączono",
+  "3faee6c196228ed6": "Zmień nazwę",
+  "a7102282c2522d5f": "Nie udało się utworzyć kodu parowania",
+  "0289e23dd4afffea": "Małe urządzenia, które pokazują, co robią Twoje wątki, i odpowiadają na ich prośby.",
+  "2830d80c8c903377": "Dodaj gadżet",
+  "cdb54d88aec14978": "Wczytywanie gadżetów…",
+  "72830e3a24c73676": "Wpisz ten kod na gadżecie. Działa tylko raz.",
+  "569603544cd8888c": [
+    "W symulatorze uruchom",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "c99799f32637c7c3": "Nowy kod",
+  "e5d9ea3cf719e3f3": "Zmień nazwę gadżetu",
+  "6b4d03c9446dceaf": "Gadżet pokaże tę nazwę przy następnym połączeniu.",
+  "99b8662ff8eec01a": "Jeśli nic nie wybierzesz, gadżet obserwuje wszystkie projekty.",
+  "9a0d7de1841b13ef": "To środowisko nie ma jeszcze projektów.",
+  "3b9fbbdaf9eecde8": "Usuń gadżet",
+  "4236de7ffb0479e3": "Obserwowane projekty",
+  "a1a73f259dd8e65c": "Gadżet pokazuje tylko wątki z tych projektów.",
+  "355a3616feafa96e": "To połączenie nie może zarządzać gadżetami. Wymaga uprawnień do zarządzania dostępem i obsługi wątków.",
+  "cb70ffad2513e375": "Połącz się z tym środowiskiem, aby zarządzać jego gadżetami.",
+  "b3e2e9e1697bdf33": "Brak sparowanych gadżetów",
+  "846679c16bc7d9d3": "Gadżet towarzyszący to małe urządzenie z ekranem, przyciskami lub diodą. Pokazuje, co robią Twoje wątki, i może zatwierdzać lub odrzucać ich prośby. Wybierz „Dodaj gadżet”, a następnie wpisz kod na urządzeniu.",
+  "e1f3db5c7722c6fd": "Pokazywanie gadżetów dla",
+  "321253cf493aac79": "Połącz środowisko, aby zarządzać jego gadżetami.",
+  "7d9beea2ae68cf23": "Gadżety",
+  "ab2d697e7dc969f0": "Gadżety towarzyszące",
+  "8d8ffbb237d5c711": "gadget gadżet sprzęt urządzenie mikrokontroler esp32 parowanie kod parowania zatwierdź przycisk wyświetlacz"
 }

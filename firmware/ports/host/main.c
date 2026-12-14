@@ -1,0 +1,261 @@
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "gadget/ui.h"
+#include "host.h"
+
+#ifndef GADGET_FIXTURES_PATH
+#define GADGET_FIXTURES_PATH "core/tests/fixtures/frames.json"
+#endif
+#define FIRMWARE_VERSION "0.1.0"
+#define TICK_MS 10
+#define TAP_MS 60
+#define TOUCH_TAP_MS 100
+
+static gadget_app_t app;
+static gadget_ui_t ui;
+static gadget_controls_t controls;
+
+static const gadget_board_t *const boards[] = {&host_board_tall, &host_board_tall_touch,
+                                               &host_board_round, &host_board_round_240};
+
+static const struct {
+  const char *name;
+  uint8_t key;
+} script_keys[] = {
+    {"up", HOST_KEY_UP},       {"down", HOST_KEY_DOWN}, {"left", HOST_KEY_LEFT},
+    {"right", HOST_KEY_RIGHT}, {"ok", HOST_KEY_ENTER},  {"back", HOST_KEY_BACK},
+    {"talk", HOST_KEY_SPACE},  {"approve", HOST_KEY_A}, {"decline", HOST_KEY_D},
+    {"stop", HOST_KEY_S},
+};
+
+/* A script step that is still running: a key to let go of, or time to pass. */
+static struct {
+  const char *next;
+  uint64_t wait_until_ms;
+  int held_key;
+  bool touching;
+} script = {.held_key = -1};
+
+static void usage(void) {
+  fprintf(stderr,
+          "gadget-sim --board host-tall|host-tall-touch|host-round|host-round-240\n"
+          "           [--url http://HOST:PORT] [--pair CODE]\n"
+          "           [--state FILE] [--demo] [--fixtures FILE] [--headless] [--battery]\n"
+          "           [--script STEPS] [--screenshot OUT.bmp] [--exit-after MS]\n"
+          "\n"
+          "Script steps, comma separated: up down left right ok back talk approve decline stop\n"
+          "(a tap), hold:KEY, touch:X:Y, touchhold:X:Y, wait:MS, shot:FILE.bmp,\n"
+          "power:battery|usb, and with --demo demo:drop|restore|revoke|version.\n"
+          "Window keys: arrows, Enter ok (hold works), Backspace/Esc back, Space talk,\n"
+          "A approve, D decline, S stop.\n");
+}
+
+static int script_key(const char *name, size_t length) {
+  for (size_t i = 0; i < sizeof(script_keys) / sizeof(script_keys[0]); i++) {
+    if (strlen(script_keys[i].name) == length && strncmp(script_keys[i].name, name, length) == 0) {
+      return script_keys[i].key;
+    }
+  }
+  return -1;
+}
+
+static void script_press(int key, uint64_t now, uint64_t hold_ms) {
+  gadget_controls_button(&controls, &app.inputs, (uint8_t)key, true, now);
+  script.held_key = key;
+  script.wait_until_ms = now + hold_ms;
+}
+
+/* Runs script steps until one has to wait. False once the script is finished. */
+static bool script_step(uint64_t now) {
+  if (now < script.wait_until_ms) return true;
+  if (script.touching) {
+    screen_touch(0, 0, false);
+    script.touching = false;
+    script.wait_until_ms = now + TOUCH_TAP_MS;
+    return true;
+  }
+  if (script.held_key >= 0) {
+    gadget_controls_button(&controls, &app.inputs, (uint8_t)script.held_key, false, now);
+    script.held_key = -1;
+    script.wait_until_ms = now + TAP_MS;
+    return true;
+  }
+  while (script.next != NULL && *script.next != '\0') {
+    char step[256];
+    size_t length = strcspn(script.next, ",");
+    snprintf(step, sizeof(step), "%.*s", (int)length, script.next);
+    script.next += length + (script.next[length] == ',' ? 1 : 0);
+    int key = script_key(step, strlen(step));
+    if (key >= 0) {
+      script_press(key, now, TAP_MS);
+    } else if (strncmp(step, "hold:", 5) == 0 && script_key(step + 5, strlen(step + 5)) >= 0) {
+      script_press(script_key(step + 5, strlen(step + 5)), now, GADGET_HOLD_MS + 150);
+    } else if (strncmp(step, "touch", 5) == 0 && strchr(step, ':') != NULL) {
+      int x = 0, y = 0;
+      bool hold = strncmp(step, "touchhold:", 10) == 0;
+      if (sscanf(strchr(step, ':'), ":%d:%d", &x, &y) != 2) {
+        fprintf(stderr, "unknown script step: %s\n", step);
+        continue;
+      }
+      screen_touch(x, y, true);
+      script.touching = true;
+      script.wait_until_ms = now + (hold ? GADGET_HOLD_MS + 150 : TOUCH_TAP_MS);
+    } else if (strncmp(step, "wait:", 5) == 0) {
+      script.wait_until_ms = now + strtoull(step + 5, NULL, 10);
+    } else if (strncmp(step, "shot:", 5) == 0) {
+      gadget_ui_render(&ui);
+      if (!screen_save_bmp(step + 5)) fprintf(stderr, "cannot write %s\n", step + 5);
+      continue;
+    } else if (strncmp(step, "power:", 6) == 0) {
+      host.external = strcmp(step + 6, "battery") != 0;
+      continue;
+    } else if (strncmp(step, "demo:", 5) == 0 && demo_command(step + 5)) {
+      continue;
+    } else {
+      fprintf(stderr, "unknown script step: %s\n", step);
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+int main(int argc, char **argv) {
+  const gadget_board_t *board = NULL;
+  const char *url = NULL, *pair = NULL, *state = NULL, *screenshot = NULL;
+  const char *fixtures = GADGET_FIXTURES_PATH;
+  bool headless = false, demo = false;
+  uint64_t exit_after = 0;
+  char default_state[512];
+
+  for (int i = 1; i < argc; i++) {
+    const char *flag = argv[i];
+    const char *value = i + 1 < argc ? argv[i + 1] : NULL;
+    if (strcmp(flag, "--headless") == 0) {
+      headless = true;
+    } else if (strcmp(flag, "--demo") == 0) {
+      demo = true;
+    } else if (strcmp(flag, "--battery") == 0) {
+      host.external = false;
+    } else if (value == NULL) {
+      usage();
+      return 2;
+    } else if (strcmp(flag, "--board") == 0) {
+      for (size_t known = 0; known < sizeof(boards) / sizeof(boards[0]); known++) {
+        if (strcmp(value, boards[known]->name) == 0) board = boards[known];
+      }
+      i++;
+    } else if (strcmp(flag, "--url") == 0) {
+      url = argv[++i];
+    } else if (strcmp(flag, "--pair") == 0) {
+      pair = argv[++i];
+    } else if (strcmp(flag, "--state") == 0) {
+      state = argv[++i];
+    } else if (strcmp(flag, "--fixtures") == 0) {
+      fixtures = argv[++i];
+    } else if (strcmp(flag, "--script") == 0) {
+      script.next = argv[++i];
+    } else if (strcmp(flag, "--screenshot") == 0) {
+      screenshot = argv[++i];
+    } else if (strcmp(flag, "--exit-after") == 0) {
+      exit_after = strtoull(argv[++i], NULL, 10);
+    } else {
+      usage();
+      return 2;
+    }
+  }
+  if (board == NULL) {
+    usage();
+    return 2;
+  }
+  signal(SIGPIPE, SIG_IGN);
+
+  /* Nothing real is waited on in a headless demo, so its clock can run as fast as the loop. */
+  host.virtual_time = demo && headless;
+  if (demo) {
+    if (!demo_load(fixtures)) {
+      fprintf(stderr, "cannot read fixture frames from %s (use --fixtures)\n", fixtures);
+      return 1;
+    }
+    host_storage_open("");
+    host_storage.set(NULL, "url", "demo://");
+    if (pair == NULL) host_storage.set(NULL, "token", "gdt_demo");
+  } else {
+    if (state == NULL) {
+      const char *home = getenv("HOME");
+      snprintf(default_state, sizeof(default_state), "%s/.gadget-sim-%s.state",
+               home != NULL ? home : ".", board->name);
+      state = default_state;
+    }
+    host_storage_open(state);
+  }
+
+  gadget_hal_t hal = {
+      .board = board,
+      .clock = &host_clock,
+      .storage = &host_storage,
+      .transport = demo ? &demo_transport : &host_transport,
+      .display = &host_display,
+      .led = board->led ? &host_led : NULL,
+      .haptic = board->haptic ? &host_haptic : NULL,
+      .buzzer = board->buzzer ? &host_buzzer : NULL,
+      .audio_out = board->speaker ? &host_audio_out : NULL,
+      .power = board->battery ? &host_power : NULL,
+  };
+  if (!screen_open(board, headless)) return 1;
+  gadget_app_init(&app, &hal, FIRMWARE_VERSION);
+  app.pair_hint = "Then start the simulator again with --pair CODE";
+  gadget_controls_init(&controls, board);
+  gadget_ui_init(&ui, &app);
+  if (url != NULL) gadget_app_set_url(&app, url);
+  if (app.url[0] == '\0') {
+    fprintf(stderr, "no server yet: pass --url http://HOST:PORT\n");
+    return 2;
+  }
+  if (pair != NULL) {
+    if (gadget_app_pair(&app, pair, "Simulator")) {
+      host_log("paired as \"%s\"", app.model.name);
+    } else {
+      host_log("pairing failed: %s", app.note);
+    }
+  }
+
+  bool scripted = script.next != NULL;
+  gadget_conn_t conn = app.model.conn;
+  for (;;) {
+    uint64_t now = host_now_ms();
+    if (!screen_pump(&controls, &app.inputs)) break;
+    if (scripted && !script_step(now)) {
+      scripted = false;
+      if (exit_after == 0) break;
+    }
+    gadget_controls_tick(&controls, &app.inputs, now);
+    gadget_app_tick(&app);
+    if (app.model.conn != conn) {
+      static const char *const names[] = {"unpaired", "connecting", "online", "offline",
+                                          "update firmware"};
+      conn = app.model.conn;
+      host_log("state: %s", names[conn]);
+    }
+    gadget_ui_render(&ui);
+    lv_timer_handler();
+    screen_present();
+    if (exit_after > 0 && now >= exit_after) break;
+    if (host.virtual_time) {
+      host.virtual_ms += TICK_MS;
+    } else {
+      usleep(TICK_MS * 1000);
+    }
+  }
+  gadget_ui_render(&ui);
+  if (screenshot != NULL && !screen_save_bmp(screenshot)) {
+    fprintf(stderr, "cannot write %s\n", screenshot);
+    return 1;
+  }
+  screen_close();
+  return 0;
+}

@@ -15868,7 +15868,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -23415,7 +23424,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " subagent running"], "other": [["count"], " subagents running"] }
+      {
+        "one": [["count"], " subagent running"],
+        "other": [["count"], " subagents running"]
+      }
     ]
   ],
   "d9923c1b9b9b32f5": "Move",
@@ -23508,5 +23520,64 @@
   "75ba5a44031a7805": "gamepad bluetooth 8bitdo buttons remote away from keyboard companion",
   "ca58bb8b31038e0a": "gamepad bindings map button hold press learn",
   "f85aace158832b28": "speech voice read aloud announce text to speech tts rate",
-  "66eb8e46913b633c": "Board"
+  "66eb8e46913b633c": "Board",
+  "23bd4ad3075dc555": "Godkänna och avböja förfrågningar",
+  "3e1c304458fa07a9": "Svara på en agents godkännandeförfrågningar från gadgeten.",
+  "2217dea746ba520b": "Stoppa trådar",
+  "876854ca3c3a6432": "Avbryt en tråd som körs från gadgeten.",
+  "036f5621ab9f9a3a": "Skicka dikterade meddelanden",
+  "6aec103d15a80e7f": "Låter gadgeten skriva text i dina trådar, till exempel ett meddelande som talats in i dess mikrofon.",
+  "f6b28677a42b16aa": ["Parkopplingskod ", ["code"]],
+  "af286a159753f298": "Den här koden har gått ut. Hämta en ny för att parkoppla gadgeten.",
+  "51a78111f9b7e7e4": ["Sågs senast: ", ["time"]],
+  "b8d9734a18f3b63e": "Gadgetens namn",
+  "d254afd826403423": "Spara",
+  "a6bcea2324aa16d4": ["Projekt som den här gadgeten följer: ", ["label"]],
+  "7b45a2e8d7b88565": ["Kunde inte uppdatera ", ["name"]],
+  "4cb72edcc3f785eb": [
+    "Ta bort ",
+    ["name"],
+    "? Dess token slutar fungera direkt och gadgeten måste parkopplas igen för att kunna ansluta."
+  ],
+  "bba3252b2b943b5d": ["Kunde inte ta bort ", ["name"]],
+  "73e676d8b5fc9429": "Online",
+  "7b1b9aee235c57eb": "Offline",
+  "126f3e38aba502f6": ["Firmware ", ["version"]],
+  "8c69ac331f557cad": ["Batteri ", ["percent"], " %"],
+  "f0ddf810578b0df5": "Aldrig ansluten",
+  "3faee6c196228ed6": "Byt namn",
+  "a7102282c2522d5f": "Kunde inte skapa en parkopplingskod",
+  "0289e23dd4afffea": "Små enheter som visar vad dina trådar gör och svarar på deras förfrågningar.",
+  "2830d80c8c903377": "Lägg till gadget",
+  "cdb54d88aec14978": "Läser in gadgetar…",
+  "72830e3a24c73676": "Ange den här koden på gadgeten. Den fungerar en gång.",
+  "569603544cd8888c": [
+    "För simulatorn kör du",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "c99799f32637c7c3": "Ny kod",
+  "e5d9ea3cf719e3f3": "Byt namn på gadgeten",
+  "6b4d03c9446dceaf": "Gadgeten visar det här namnet nästa gång den ansluter.",
+  "99b8662ff8eec01a": "Om inget är valt följer gadgeten alla projekt.",
+  "9a0d7de1841b13ef": "Den här miljön har inga projekt än.",
+  "3b9fbbdaf9eecde8": "Ta bort gadget",
+  "4236de7ffb0479e3": "Följda projekt",
+  "a1a73f259dd8e65c": "Gadgeten visar bara trådar från de här projekten.",
+  "355a3616feafa96e": "Den här anslutningen kan inte hantera gadgetar. Den behöver behörighet att hantera åtkomst och att styra trådar.",
+  "cb70ffad2513e375": "Anslut till den här miljön för att hantera dess gadgetar.",
+  "b3e2e9e1697bdf33": "Inga gadgetar parkopplade",
+  "846679c16bc7d9d3": "En companion-gadget är en liten enhet med skärm, knappar eller en lampa. Den visar vad dina trådar gör och kan godkänna eller avböja deras förfrågningar. Välj ”Lägg till gadget” och ange sedan koden på enheten.",
+  "e1f3db5c7722c6fd": "Visar gadgetar för",
+  "321253cf493aac79": "Anslut en miljö för att hantera dess gadgetar.",
+  "7d9beea2ae68cf23": "Gadgetar",
+  "ab2d697e7dc969f0": "Companion-gadgetar",
+  "8d8ffbb237d5c711": "gadget hårdvara enhet mikrokontroller esp32 parkoppla parkopplingskod godkänn knapp skärm"
 }

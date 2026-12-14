@@ -16024,7 +16024,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -23682,7 +23691,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " subagent running"], "other": [["count"], " subagents running"] }
+      {
+        "one": [["count"], " subagent running"],
+        "other": [["count"], " subagents running"]
+      }
     ]
   ],
   "d9923c1b9b9b32f5": "Move",
@@ -23775,5 +23787,64 @@
   "75ba5a44031a7805": "gamepad bluetooth 8bitdo buttons remote away from keyboard companion",
   "ca58bb8b31038e0a": "gamepad bindings map button hold press learn",
   "f85aace158832b28": "speech voice read aloud announce text to speech tts rate",
-  "66eb8e46913b633c": "Board"
+  "66eb8e46913b633c": "Board",
+  "23bd4ad3075dc555": "Approuver et refuser les demandes",
+  "3e1c304458fa07a9": "Répondez depuis le gadget aux demandes d’approbation d’un agent.",
+  "2217dea746ba520b": "Arrêter des conversations",
+  "876854ca3c3a6432": "Interrompez depuis le gadget une conversation en cours.",
+  "036f5621ab9f9a3a": "Envoyer des messages dictés",
+  "6aec103d15a80e7f": "Permet au gadget d’écrire du texte dans vos conversations, par exemple un message dicté dans son micro.",
+  "f6b28677a42b16aa": ["Code d’appairage ", ["code"]],
+  "af286a159753f298": "Ce code a expiré. Obtenez-en un nouveau pour appairer le gadget.",
+  "51a78111f9b7e7e4": ["Vu pour la dernière fois : ", ["time"]],
+  "b8d9734a18f3b63e": "Nom du gadget",
+  "d254afd826403423": "Enregistrer",
+  "a6bcea2324aa16d4": ["Projets suivis par ce gadget : ", ["label"]],
+  "7b45a2e8d7b88565": ["Impossible de mettre à jour ", ["name"]],
+  "4cb72edcc3f785eb": [
+    "Supprimer ",
+    ["name"],
+    " ? Son jeton cesse de fonctionner immédiatement et le gadget devra être appairé à nouveau pour se reconnecter."
+  ],
+  "bba3252b2b943b5d": ["Impossible de supprimer ", ["name"]],
+  "73e676d8b5fc9429": "En ligne",
+  "7b1b9aee235c57eb": "Hors ligne",
+  "126f3e38aba502f6": ["Micrologiciel ", ["version"]],
+  "8c69ac331f557cad": ["Batterie ", ["percent"], " %"],
+  "f0ddf810578b0df5": "Jamais connecté",
+  "3faee6c196228ed6": "Renommer",
+  "a7102282c2522d5f": "Impossible de créer un code d’appairage",
+  "0289e23dd4afffea": "De petits appareils qui montrent ce que font vos conversations et répondent à leurs demandes.",
+  "2830d80c8c903377": "Ajouter un gadget",
+  "cdb54d88aec14978": "Chargement des gadgets…",
+  "72830e3a24c73676": "Saisissez ce code sur le gadget. Il ne fonctionne qu’une seule fois.",
+  "569603544cd8888c": [
+    "Pour le simulateur, exécutez",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "c99799f32637c7c3": "Nouveau code",
+  "e5d9ea3cf719e3f3": "Renommer le gadget",
+  "6b4d03c9446dceaf": "Le gadget affichera ce nom lors de sa prochaine connexion.",
+  "99b8662ff8eec01a": "Si aucun n’est sélectionné, le gadget suit tous les projets.",
+  "9a0d7de1841b13ef": "Cet environnement n’a pas encore de projets.",
+  "3b9fbbdaf9eecde8": "Supprimer le gadget",
+  "4236de7ffb0479e3": "Projets suivis",
+  "a1a73f259dd8e65c": "Le gadget n’affiche que les conversations de ces projets.",
+  "355a3616feafa96e": "Cette connexion ne peut pas gérer les gadgets. Elle a besoin de l’autorisation de gérer les accès et de piloter les conversations.",
+  "cb70ffad2513e375": "Connectez-vous à cet environnement pour gérer ses gadgets.",
+  "b3e2e9e1697bdf33": "Aucun gadget appairé",
+  "846679c16bc7d9d3": "Un gadget compagnon est un petit appareil doté d’un écran, de boutons ou d’un voyant. Il montre ce que font vos conversations et peut approuver ou refuser leurs demandes. Sélectionnez « Ajouter un gadget », puis saisissez le code sur l’appareil.",
+  "e1f3db5c7722c6fd": "Gadgets affichés pour",
+  "321253cf493aac79": "Connectez un environnement pour gérer ses gadgets.",
+  "7d9beea2ae68cf23": "Gadgets",
+  "ab2d697e7dc969f0": "Gadgets compagnons",
+  "8d8ffbb237d5c711": "gadget matériel appareil microcontrôleur esp32 appairer code d’appairage approuver bouton écran"
 }
