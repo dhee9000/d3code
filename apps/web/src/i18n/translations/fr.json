@@ -23846,5 +23846,19 @@
   "321253cf493aac79": "Connectez un environnement pour gérer ses gadgets.",
   "7d9beea2ae68cf23": "Gadgets",
   "ab2d697e7dc969f0": "Gadgets compagnons",
-  "8d8ffbb237d5c711": "gadget matériel appareil microcontrôleur esp32 appairer code d’appairage approuver bouton écran"
+  "8d8ffbb237d5c711": "gadget matériel appareil microcontrôleur esp32 appairer code d’appairage approuver bouton écran",
+  "358d9c1113540061": "an environment that is not connected",
+  "01cdbf711e06caab": [["provider"], " with its default voice, on ", ["environment"], "."],
+  "2f505d3c8b6a0497": [["provider"], " with the voice ", ["voice"], ", on ", ["environment"], "."],
+  "fab77eeef1a7e0fc": "The system voice works with no setup. The server voice speaks with the provider, model and voice chosen for read aloud, and falls back to the system voice when it cannot.",
+  "fd76cba54069c81b": "Voice engine",
+  "f7bdffe402106c91": "Server voice",
+  "7506c2da7206ce46": "System voice",
+  "c3f79800dcfd3f01": "Read aloud has no environment voice yet, so the system voice speaks. Choose a provider and voice under Read aloud in Voice settings.",
+  "7d067f849fbcb17c": "The server voice took too long, so the system voice spoke the last line.",
+  "8eaf4c758ef1e2ce": ["The system voice spoke the last line: ", ["reason"]],
+  "b18e4cea40bc25a2": "Fallback voice",
+  "fb4bd8c44410729a": "Open Voice settings",
+  "9d4620bfe0e1bde0": "Test voice",
+  "ed2975620999325a": "system voice server voice text to speech tts ElevenLabs Kokoro local model"
 }

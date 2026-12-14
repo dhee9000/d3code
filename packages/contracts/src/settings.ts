@@ -486,6 +486,9 @@ export const SpeechOutputRate = Schema.Number.check(
 );
 export type SpeechOutputRate = typeof SpeechOutputRate.Type;
 
+// `server` speaks through the read-aloud environment and voice; `system` uses the browser's voices.
+export const SpeechOutputEngine = Schema.Literals(["system", "server"]);
+
 export const CompanionScene = Schema.Literals([
   "blueprint",
   "rainfall",
@@ -729,6 +732,7 @@ export const ClientSettingsSchema = Schema.Struct({
   speechOutputRate: SpeechOutputRate.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
   // A browser voice name, or empty for the system default.
   speechOutputVoice: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  speechOutputEngine: SpeechOutputEngine.pipe(Schema.withDecodingDefault(Effect.succeed("system"))),
   // Speak attention changes (needs approval, finished, failed) for threads as they happen.
   announceAttentionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // The moving backdrop of the companion view and the board on this device.

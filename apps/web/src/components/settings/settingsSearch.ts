@@ -724,6 +724,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "companion-speech-engine",
+    title: msg("Voice engine"),
+    to: "/settings/companion",
+    searchTerms: [
+      msg("system voice server voice text to speech tts ElevenLabs Kokoro local model"),
+    ],
+  },
+  {
     id: "voice-transcription-destination",
     title: msg("Transcribe with"),
     to: "/settings/voice",
