@@ -93,6 +93,16 @@ export const GADGET_GESTURES_BY_CONTROL_KIND: Record<
   dial: ["cw", "ccw"],
 };
 
+/**
+ * Answers that cannot be taken back need a deliberate gesture: approving and stopping take a hold,
+ * and declining anything but a single press. Firmware enforces the same rule.
+ */
+export function gadgetGestureAllows(gesture: GadgetGesture, action: GadgetAction): boolean {
+  if (action === "approve" || action === "stop") return gesture === "hold";
+  if (action === "decline") return gesture !== "tap" && gesture !== "cw" && gesture !== "ccw";
+  return true;
+}
+
 export const GadgetControl = Schema.Struct({
   /** The firmware's number for the control, stable for a board. */
   id: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })),

@@ -6,6 +6,7 @@ import {
   GADGET_HOLD_MS_MAX,
   GADGET_HOLD_MS_MIN,
   GADGET_MAX_BINDINGS,
+  gadgetGestureAllows,
   GADGET_MULTI_MS_MAX,
   GADGET_MULTI_MS_MIN,
   type Gadget,
@@ -381,12 +382,14 @@ function GadgetPreview({
 
 function BindingPicker({
   label,
+  gesture,
   actions,
   disabled,
   atLimit,
   onChange,
 }: {
   readonly label: string;
+  readonly gesture: GadgetGesture;
   readonly actions: ReadonlyArray<GadgetAction>;
   readonly disabled: boolean;
   readonly atLimit: boolean;
@@ -424,28 +427,30 @@ function BindingPicker({
           </T>
         </p>
         <div className="space-y-0.5">
-          {ACTION_OPTIONS.map((option) => {
-            const checked = actions.includes(option.value);
-            return (
-              <label
-                key={option.value}
-                className="flex cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted/40"
-              >
-                <Checkbox
-                  checked={checked}
-                  disabled={disabled || (!checked && atLimit)}
-                  onCheckedChange={(next) =>
-                    onChange(
-                      next === true
-                        ? [...actions.filter((action) => action !== "none"), option.value]
-                        : actions.filter((action) => action !== option.value),
-                    )
-                  }
-                />
-                <span className="min-w-0 truncate">{m(option.label)}</span>
-              </label>
-            );
-          })}
+          {ACTION_OPTIONS.filter((option) => gadgetGestureAllows(gesture, option.value)).map(
+            (option) => {
+              const checked = actions.includes(option.value);
+              return (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted/40"
+                >
+                  <Checkbox
+                    checked={checked}
+                    disabled={disabled || (!checked && atLimit)}
+                    onCheckedChange={(next) =>
+                      onChange(
+                        next === true
+                          ? [...actions.filter((action) => action !== "none"), option.value]
+                          : actions.filter((action) => action !== option.value),
+                      )
+                    }
+                  />
+                  <span className="min-w-0 truncate">{m(option.label)}</span>
+                </label>
+              );
+            },
+          )}
         </div>
       </PopoverPopup>
     </Popover>
@@ -824,6 +829,7 @@ export function GadgetDeviceSettings({
                         </span>
                         <BindingPicker
                           label={`${control.label}, ${m(GESTURE_LABELS[gesture])}`}
+                          gesture={gesture}
                           actions={actionsFor(control, gesture)}
                           disabled={disabled}
                           atLimit={binds.length >= GADGET_MAX_BINDINGS}

@@ -3,6 +3,7 @@ import {
   EnvironmentId,
   type Gadget,
   GADGET_ASK_MAX_LENGTH,
+  gadgetGestureAllows,
   GADGET_GESTURES_BY_CONTROL_KIND,
   GADGET_LINE_MAX_LENGTH,
   GADGET_PROJECT_MAX_LENGTH,
@@ -205,6 +206,7 @@ export function refuseGadgetSettings(
     // One gesture may do several things: a hold approves on a request and stops a working thread.
     const key = `${bind.c}:${bind.g}:${bind.a}`;
     if (seen.has(key)) return "A binding is listed twice.";
+    if (!gadgetGestureAllows(bind.g, bind.a)) return "That action needs a more deliberate gesture.";
     seen.add(key);
   }
   if (caps === null) return null;
