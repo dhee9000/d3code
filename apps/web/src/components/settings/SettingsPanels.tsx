@@ -571,6 +571,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.companionIdleMinutes !== DEFAULT_UNIFIED_SETTINGS.companionIdleMinutes
       ? [gt`Idle screen`]
       : []),
+    ...(settings.companionScene !== DEFAULT_UNIFIED_SETTINGS.companionScene ? [gt`Scene`] : []),
+    ...(settings.boardView !== DEFAULT_UNIFIED_SETTINGS.boardView ? [gt`Board view`] : []),
     ...(settings.speechOutputRate !== DEFAULT_UNIFIED_SETTINGS.speechOutputRate ||
     settings.speechOutputVoice !== DEFAULT_UNIFIED_SETTINGS.speechOutputVoice ||
     settings.speechOutputEngine !== DEFAULT_UNIFIED_SETTINGS.speechOutputEngine ||
@@ -772,6 +774,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       gamepadProfileBindings: DEFAULT_UNIFIED_SETTINGS.gamepadProfileBindings,
       gamepadProfile: DEFAULT_UNIFIED_SETTINGS.gamepadProfile,
       companionIdleMinutes: DEFAULT_UNIFIED_SETTINGS.companionIdleMinutes,
+      companionScene: DEFAULT_UNIFIED_SETTINGS.companionScene,
+      boardView: DEFAULT_UNIFIED_SETTINGS.boardView,
       speechOutputRate: DEFAULT_UNIFIED_SETTINGS.speechOutputRate,
       speechOutputVoice: DEFAULT_UNIFIED_SETTINGS.speechOutputVoice,
       speechOutputEngine: DEFAULT_UNIFIED_SETTINGS.speechOutputEngine,

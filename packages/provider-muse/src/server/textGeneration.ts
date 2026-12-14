@@ -24,6 +24,7 @@ import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalo
 import { isMuseUsageLimitFailure } from "./usageLimits.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import {
+  companionDisplayFromModel,
   generatedStatusSummary,
   generatedThreadTitle,
   investigationUnsupported,
@@ -406,7 +407,11 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
         ...buildThreadStatusSummaryPrompt(input),
         modelSelection: input.modelSelection,
       });
-      return { summary: yield* generatedStatusSummary(generated.summary) };
+      const display = companionDisplayFromModel(generated.display);
+      return {
+        summary: yield* generatedStatusSummary(generated.summary),
+        ...(display === undefined ? {} : { display }),
+      };
     });
   return {
     generateCommitMessage,

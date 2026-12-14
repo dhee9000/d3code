@@ -66,7 +66,11 @@ it.layer(NodeServices.layer)("flavor runtime", (it) => {
       const paths = yield* harness.install();
 
       assert.deepStrictEqual(paths, harness.paths);
-      assert.deepStrictEqual(harness.validated, [harness.paths]);
+      // Checked in a staging directory beside its final place, before it replaces anything.
+      assert.deepStrictEqual(
+        harness.validated.map((staged) => harness.path.dirname(staged.versionDir)),
+        [harness.path.dirname(paths.versionDir)],
+      );
       assert.strictEqual(yield* harness.fs.readFileString(paths.sentinelPath), `${version}\n`);
       const run = (args: ReadonlyArray<string>) =>
         NodeChildProcess.execFileSync(paths.entryPath, args, {
