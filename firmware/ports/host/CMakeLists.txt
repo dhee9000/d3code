@@ -25,6 +25,7 @@ add_executable(gadget-sim
   board_round_240.c
   board_tall.c
   board_tall_touch.c
+  board_wide.c
   demo.c
   hal.c
   net.c

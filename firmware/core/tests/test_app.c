@@ -517,6 +517,6 @@ int main(void) {
   test_controls();
   printf("core state: %zu bytes (model %zu) at %d rows\n", sizeof(gadget_app_t),
          sizeof(gadget_model_t), GADGET_CFG_ROWS);
-  CHECK(sizeof(gadget_app_t) < 24 * 1024 || GADGET_CFG_ROWS > 16);
+  CHECK(sizeof(gadget_app_t) < 28 * 1024 || GADGET_CFG_ROWS > 16);
   return TEST_RESULT();
 }

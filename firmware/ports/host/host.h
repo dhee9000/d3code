@@ -33,6 +33,7 @@ extern host_state_t host;
 
 extern const gadget_board_t host_board_tall;
 extern const gadget_board_t host_board_tall_touch;
+extern const gadget_board_t host_board_wide;
 extern const gadget_board_t host_board_round;
 extern const gadget_board_t host_board_round_240;
 

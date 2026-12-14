@@ -43,6 +43,7 @@ static void test_server_frames(void) {
   static const char *const phases[] = GADGET_PHASE_NAMES;
   int frames = tj_get(&fixtures, 0, "server");
   int seen = 0;
+  int lines = 0;
   CHECK(frames >= 0 && fixtures.tokens[frames].size > 0);
   for (int i = 0; i < fixtures.tokens[frames].size; i++) {
     char frame[GADGET_MAX_FRAME_BYTES + 1];
@@ -77,6 +78,8 @@ static void test_server_frames(void) {
         CHECK(message.u.thread.at == tj_int(&fixtures, tj_get(&fixtures, row, "at")));
         check_optional(message.u.thread.request, row, "request");
         check_optional(message.u.thread.ask, row, "ask");
+        check_optional(message.u.thread.line, row, "line");
+        lines += message.u.thread.line != NULL;
         break;
       }
       case GADGET_MSG_GONE: CHECK_STR(message.u.gone.id, expect(token, "id")); break;
@@ -98,6 +101,7 @@ static void test_server_frames(void) {
     }
   }
   CHECK(seen == 0x7F);
+  CHECK(lines > 0);
 }
 
 static void test_device_frames(void) {

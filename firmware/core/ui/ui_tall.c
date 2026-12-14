@@ -29,7 +29,6 @@ static void board(gadget_ui_t *ui) {
   int fit = (int)((height - STATUS_H) / (ROW_H + ROW_GAP));
   int first = ui_first_row(ui, fit);
   int selected = gadget_model_selected(model);
-  char line[GADGET_PROJECT_SIZE + 32];
 
   status_line(ui, width);
   if (gadget_model_count(model) == 0) {
@@ -48,8 +47,7 @@ static void board(gadget_ui_t *ui) {
     lv_obj_t *title = ui_label_lines(box, font_title, ui_online(ui) ? UI_TEXT : UI_TEXT_DIM,
                                      row->title, width - BAR_W - 12, 2);
     lv_obj_set_pos(title, BAR_W + 6, 3);
-    lv_snprintf(line, sizeof(line), "%s - %s", ui_phase_label(row->phase), row->project);
-    lv_obj_t *sub = ui_label_lines(box, font_small, UI_TEXT_DIM, line, width - BAR_W - 12, 1);
+    lv_obj_t *sub = ui_row_line(ui, box, font_small, row, width - BAR_W - 12, is_selected, true);
     lv_obj_set_pos(sub, BAR_W + 6, ROW_H - lv_font_get_line_height(font_small) - 3);
     ui_on_row_click(ui, box, first + slot);
   }

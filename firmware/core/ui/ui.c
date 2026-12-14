@@ -189,6 +189,76 @@ lv_obj_t *ui_label_lines(lv_obj_t *parent, const lv_font_t *font, lv_color_t col
   return label;
 }
 
+#define LINE_PAUSE_MS 1500
+#define LINE_PX_PER_S 35
+#define LINE_GAP "      "
+
+static void set_line_x(void *label, int32_t x) {
+  lv_obj_set_x(label, x);
+}
+
+static int32_t text_width(const lv_font_t *font, const char *text) {
+  lv_point_t size;
+  lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  return size.x;
+}
+
+lv_obj_t *ui_row_line(gadget_ui_t *ui, lv_obj_t *parent, const lv_font_t *font,
+                      const gadget_row_t *row, int32_t width, bool selected, bool with_project) {
+  char text[GADGET_CFG_LINE_BYTES + GADGET_PROJECT_SIZE + 32];
+  char twice[2 * sizeof(text) + sizeof(LINE_GAP)];
+  uint32_t hash = 2166136261u;
+  if (row->line[0] != '\0') {
+    lv_snprintf(text, sizeof(text), "%s", row->line);
+  } else if (with_project) {
+    lv_snprintf(text, sizeof(text), "%s - %s", ui_phase_label(row->phase), row->project);
+  } else {
+    lv_snprintf(text, sizeof(text), "%s", ui_phase_label(row->phase));
+  }
+  for (char *c = text; *c != '\0'; c++) {
+    if (*c == '\n') *c = ' ';
+    hash = (hash ^ (uint8_t)*c) * 16777619u;
+  }
+  if (!selected || ui->asleep || text_width(font, ui_text(font, text)) <= width) {
+    return ui_label_lines(parent, font, UI_TEXT_DIM, text, width, 1);
+  }
+
+  /* The text twice with a gap between: moved left by one text and one gap it looks as it did
+     at the start, so the loop has no seam. */
+  lv_snprintf(twice, sizeof(twice), "%s" LINE_GAP, text);
+  int32_t distance = text_width(font, ui_text(font, twice));
+  uint32_t duration = (uint32_t)distance * 1000 / LINE_PX_PER_S;
+  lv_snprintf(twice, sizeof(twice), "%s" LINE_GAP "%s", text, text);
+  lv_obj_t *window = ui_box(parent, 0, 0, width, lv_font_get_line_height(font), UI_BLACK);
+  lv_obj_set_style_bg_opa(window, LV_OPA_TRANSP, 0);
+  lv_obj_t *label = ui_label(window, font, UI_TEXT_DIM, twice);
+  lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_CLIP);
+
+  if (strcmp(ui->line_id, row->id) != 0 || ui->line_hash != hash) {
+    lv_snprintf(ui->line_id, sizeof(ui->line_id), "%s", row->id);
+    ui->line_hash = hash;
+    ui->line_start = lv_tick_get();
+  }
+  uint32_t at = lv_tick_elaps(ui->line_start) % (LINE_PAUSE_MS + duration);
+  lv_anim_t anim;
+  lv_anim_init(&anim);
+  lv_anim_set_var(&anim, label);
+  lv_anim_set_exec_cb(&anim, set_line_x);
+  lv_anim_set_values(&anim, 0, -distance);
+  lv_anim_set_duration(&anim, duration);
+  lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_set_repeat_delay(&anim, LINE_PAUSE_MS);
+  lv_anim_set_early_apply(&anim, false);
+  if (at < LINE_PAUSE_MS) {
+    lv_anim_set_delay(&anim, LINE_PAUSE_MS - at);
+  } else {
+    anim.act_time = (int32_t)(at - LINE_PAUSE_MS);
+    lv_obj_set_x(label, -(int32_t)((uint64_t)distance * (at - LINE_PAUSE_MS) / duration));
+  }
+  lv_anim_start(&anim);
+  return window;
+}
+
 void ui_fill_body(gadget_ui_t *ui, lv_obj_t *body, gadget_row_t *row, const lv_font_t *font,
                   const lv_font_t *small, int32_t width) {
   const gadget_model_t *model = &ui->app->model;
@@ -202,6 +272,8 @@ void ui_fill_body(gadget_ui_t *ui, lv_obj_t *body, gadget_row_t *row, const lv_f
   lv_obj_set_style_width(body, 3, LV_PART_SCROLLBAR);
   if (row->ask[0] != '\0') {
     lv_obj_set_width(ui_label(body, font, ui_online(ui) ? UI_TEXT : UI_TEXT_DIM, row->ask), width);
+  } else if (row->line[0] != '\0') {
+    lv_obj_set_width(ui_label(body, font, UI_TEXT_DIM, row->line), width);
   }
   if (model->summary_state != GADGET_SUMMARY_NONE && strcmp(model->summary_thread, row->id) == 0) {
     bool ready = model->summary_state == GADGET_SUMMARY_READY;
@@ -362,10 +434,22 @@ void gadget_ui_init(gadget_ui_t *ui, gadget_app_t *app) {
 void gadget_ui_render(gadget_ui_t *ui) {
   gadget_app_t *app = ui->app;
   const gadget_board_t *board = app->hal.board;
-  const gadget_ui_layout_t *layout =
-      board->layout == GADGET_LAYOUT_ROUND ? &gadget_ui_round : &gadget_ui_tall;
+  const gadget_ui_layout_t *layout = board->layout == GADGET_LAYOUT_ROUND  ? &gadget_ui_round
+                                     : board->layout == GADGET_LAYOUT_WIDE ? &gadget_ui_wide
+                                                                           : &gadget_ui_tall;
   char text[96];
   if (board->layout == GADGET_LAYOUT_NONE) return;
+  /* A dark screen scrolls nothing; waking draws again, and the line starts over. */
+  bool asleep = app->screen_power == GADGET_SCREEN_OFF;
+  if (asleep != ui->asleep) {
+    ui->asleep = asleep;
+    ui->line_id[0] = '\0';
+    if (asleep) {
+      lv_anim_delete(NULL, set_line_x);
+    } else {
+      ui->drawn = false;
+    }
+  }
   if (ui->drawn && ui->revision == app->model.revision) return;
   ui->drawn = true;
 

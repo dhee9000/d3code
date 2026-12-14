@@ -99,8 +99,8 @@ static void board(gadget_ui_t *ui) {
     lv_obj_t *title = ui_label_lines(box, r.title, ui_online(ui) ? UI_TEXT : UI_TEXT_DIM,
                                      row->title, w - r.bar - pad * 2, 1);
     lv_obj_set_pos(title, r.bar + pad, text_y);
-    lv_snprintf(text, sizeof(text), "%s - %s", ui_phase_label(row->phase), row->project);
-    lv_obj_t *sub = ui_label_lines(box, r.small, UI_TEXT_DIM, text, w - r.bar - pad * 2, 1);
+    lv_obj_t *sub =
+        ui_row_line(ui, box, r.small, row, w - r.bar - pad * 2, first + slot == selected, true);
     lv_obj_set_pos(sub, r.bar + pad, text_y + lv_font_get_line_height(r.title));
     ui_on_row_click(ui, box, first + slot);
   }

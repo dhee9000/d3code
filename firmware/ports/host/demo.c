@@ -28,9 +28,12 @@ static const char *const extra_rows[] = {
     "Čeština, żółć, ő, ş, ț, cafe\\u0301. Ελληνικά and русский are not "
     "covered 🙂.\",\"at\":1797175030}}",
     "{\"t\":\"thread\",\"row\":{\"id\":\"demo-settings\",\"title\":\"Refactor the settings page\","
-    "\"project\":\"t3code\",\"phase\":\"done\",\"at\":1797175020}}",
+    "\"project\":\"t3code\",\"phase\":\"done\",\"line\":\"Split the page into four panels; all "
+    "tests pass.\",\"at\":1797175020}}",
     "{\"t\":\"thread\",\"row\":{\"id\":\"demo-changelog\",\"title\":\"Write the changelog\","
-    "\"project\":\"docs\",\"phase\":\"working\",\"at\":1797175010}}",
+    "\"project\":\"docs\",\"phase\":\"working\",\"line\":\"Reading the last forty merged pull "
+    "requests and grouping them by area before drafting the notes for this release.\","
+    "\"at\":1797175010}}",
     "{\"t\":\"thread\",\"row\":{\"id\":\"demo-deps\",\"title\":\"Bump dependencies and fix what "
     "breaks\","
     "\"project\":\"infra\",\"phase\":\"working\",\"at\":1797175000}}",

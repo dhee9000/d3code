@@ -17,6 +17,7 @@
 #define GADGET_TITLE_SIZE 193
 #define GADGET_PROJECT_SIZE 97
 #define GADGET_ASK_SIZE 1601
+#define GADGET_LINE_SIZE 641
 #define GADGET_TEXT_SIZE 2401
 
 /* Thread phases, in the order of GadgetPhase. */

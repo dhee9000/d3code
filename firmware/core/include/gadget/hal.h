@@ -77,7 +77,12 @@ typedef struct {
 
 /* ---- Board description ---- */
 
-typedef enum { GADGET_LAYOUT_NONE, GADGET_LAYOUT_TALL, GADGET_LAYOUT_ROUND } gadget_layout_t;
+typedef enum {
+  GADGET_LAYOUT_NONE,
+  GADGET_LAYOUT_TALL,
+  GADGET_LAYOUT_ROUND,
+  GADGET_LAYOUT_WIDE /* a tall panel on its side */
+} gadget_layout_t;
 
 typedef enum {
   GADGET_CONTROL_BUTTON, /* down is press, up is release */

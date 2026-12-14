@@ -28,6 +28,26 @@ it("a gadget gets its followed projects' threads, the ones needing its owner fir
   assert.strictEqual(ids([], 16)[0], "elsewhere");
 });
 
+it("a row carries its thread's running summary only while it is in the phase the summary describes", () => {
+  const lines = new Map([
+    [ThreadId.make("working"), { text: "Running the tests.", phase: "working" as const }],
+    [ThreadId.make("done"), { text: "Running the tests.", phase: "working" as const }],
+  ]);
+  const rows = GadgetService.selectGadgetRows(
+    [entry("working", "working", 50), entry("done", "done", 40)],
+    { projectIds: [] },
+    16,
+    lines,
+  );
+  assert.deepStrictEqual(
+    rows.map((row) => [row.id, row.line]),
+    [
+      ["done", undefined],
+      ["working", "Running the tests."],
+    ],
+  );
+});
+
 it("text is cut by character, never through one", () => {
   assert.strictEqual(GadgetService.clipGadgetText("  a\n b  ", 10), "a b");
   assert.strictEqual(GadgetService.clipGadgetText("😀😀😀😀", 3), "😀😀…");
