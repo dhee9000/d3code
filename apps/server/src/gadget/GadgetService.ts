@@ -51,6 +51,7 @@ import {
   describePendingRequest,
   ThreadStatusSummaryService,
 } from "../orchestration-v2/ThreadStatusSummaryService.ts";
+import * as GadgetLinkedThreads from "./GadgetLinkedThreads.ts";
 import * as GadgetStore from "./GadgetStore.ts";
 
 /** One live gadget connection: frames to write, and a handler for frames read. */
@@ -86,6 +87,11 @@ const FINISHED_ROW_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 // Lets a burst of events for one thread settle into one read and one frame.
 const REFRESH_SETTLE = "250 millis";
 const ASK_SNAPSHOT_ROW_LIMIT = 60;
+// A linked environment only answers when asked, so its threads are as fresh as this.
+const LINKED_POLL = "5 seconds";
+// Finished threads cost the linked environment a read of every open thread, so they are asked for
+// when a live thread stops being live and otherwise this seldom.
+const LINKED_FINISHED_EVERY_POLLS = 12;
 
 const PHASE_BY_AWARENESS: Record<AgentAwarenessPhase, GadgetPhase | null> = {
   starting: "working",
@@ -112,6 +118,8 @@ export interface GadgetBoardEntry {
   /** The pending request the row's short key stands for. */
   readonly requestId: RuntimeRequestId | null;
   readonly row: GadgetThreadRow;
+  /** Set for a thread on a linked environment, which is read and stopped over the link. */
+  readonly linked?: { readonly environmentId: EnvironmentId; readonly label: string };
 }
 
 /** The row a thread takes on a gadget, or null when it has nothing to show there. */
@@ -159,6 +167,81 @@ function projectGadgetEntry(input: {
   };
 }
 
+const PHASE_BY_LINKED_STATUS: Record<
+  GadgetLinkedThreads.LinkedGadgetThread["status"],
+  GadgetPhase | null
+> = {
+  queued: "working",
+  preparing: "working",
+  starting: "working",
+  running: "working",
+  waiting: "working",
+  completed: "done",
+  failed: "failed",
+  idle: null,
+  interrupted: null,
+  cancelled: null,
+  rolled_back: null,
+};
+
+/**
+ * The row a linked environment's thread takes. It never carries a request key: a link cannot
+ * answer a permission request, and a gadget offers to approve only a row that has one.
+ */
+export function projectLinkedGadgetEntry(
+  thread: GadgetLinkedThreads.LinkedGadgetThread,
+  nowMs: number,
+): GadgetBoardEntry | null {
+  const linked = { environmentId: thread.environmentId, label: thread.environmentLabel };
+  if (thread.detail !== null) {
+    const entry = projectGadgetEntry({
+      thread: thread.detail.shell,
+      projectTitle: thread.projectTitle,
+      ask: thread.detail.ask,
+      nowMs,
+    });
+    if (entry === null) return null;
+    const { request: _request, ask, ...row } = entry.row;
+    const where = `Answer on ${thread.environmentLabel}`;
+    return {
+      projectId: thread.projectId,
+      requestId: null,
+      linked,
+      row:
+        entry.requestId === null
+          ? row
+          : {
+              ...row,
+              ask: clipGadgetText(
+                ask === undefined ? where : `${where}: ${ask}`,
+                GADGET_ASK_MAX_LENGTH,
+              ),
+            },
+    };
+  }
+  const phase = PHASE_BY_LINKED_STATUS[thread.status];
+  if (
+    phase === null ||
+    thread.threadId.length > GADGET_THREAD_ID_MAX_LENGTH ||
+    Number.isNaN(thread.updatedMs) ||
+    ((phase === "done" || phase === "failed") && nowMs - thread.updatedMs > FINISHED_ROW_MAX_AGE_MS)
+  ) {
+    return null;
+  }
+  return {
+    projectId: thread.projectId,
+    requestId: null,
+    linked,
+    row: {
+      id: thread.threadId,
+      title: clipGadgetText(thread.title, GADGET_TITLE_MAX_LENGTH),
+      project: clipGadgetText(thread.projectTitle, GADGET_PROJECT_MAX_LENGTH),
+      phase,
+      at: Math.floor(thread.updatedMs / 1000),
+    },
+  };
+}
+
 /** A thread's running summary, and the phase its row was in when the summary arrived. */
 export interface GadgetStatusLine {
   readonly text: string;
@@ -192,6 +275,8 @@ export function selectGadgetRows(
 }
 
 const rowFingerprint = (row: GadgetThreadRow) => JSON.stringify(row);
+const rowsFingerprint = (entries: Iterable<GadgetBoardEntry>) =>
+  Array.from(entries, (entry) => rowFingerprint(entry.row)).join("\n");
 
 /**
  * Why these settings cannot go to a gadget with these capabilities, or null when they can. A
@@ -241,10 +326,22 @@ export const layer = Layer.effect(
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const projects = yield* ProjectStore.ProjectStoreV2;
     const summaries = yield* ThreadStatusSummaryService;
+    const linkedThreads = yield* GadgetLinkedThreads.GadgetLinkedThreads;
     const random = yield* SecureRandom.SecureRandom;
 
     const connections = new Set<Connection>();
     const board = new Map<ThreadId, GadgetBoardEntry>();
+    // Linked environments' threads, kept apart because they are polled and the board is not.
+    let linkedBoard: ReadonlyMap<ThreadId, GadgetBoardEntry> = new Map();
+    let linkedLive: ReadonlySet<ThreadId> = new Set();
+    let linkedPolls = 0;
+    const linkedLock = yield* Semaphore.make(1);
+    // A thread here keeps its row when a linked environment reports the same id.
+    const entryOf = (threadId: ThreadId) => board.get(threadId) ?? linkedBoard.get(threadId);
+    const entries = () => [
+      ...board.values(),
+      ...[...linkedBoard].flatMap(([threadId, entry]) => (board.has(threadId) ? [] : [entry])),
+    ];
     const dirty = new Set<ThreadId>();
     const wake = yield* Queue.sliding<void>(1);
     const boardLock = yield* Semaphore.make(1);
@@ -270,11 +367,13 @@ export const layer = Layer.effect(
 
     // The only place that names the summary source, which is asked for as long as this stream is open.
     const statusLines = (threadId: ThreadId) =>
-      summaries.watch({ threadId }).pipe(Stream.map((result) => result.summary));
+      summaries
+        .watch({ threadId, environmentId: entryOf(threadId)?.linked?.environmentId })
+        .pipe(Stream.map((result) => result.summary));
 
     const watchLine = Effect.fn("GadgetService.watchLine")(function* (threadId: ThreadId) {
       yield* Stream.runForEach(statusLines(threadId), (summary) => {
-        const phase = board.get(threadId)?.row.phase;
+        const phase = entryOf(threadId)?.row.phase;
         if (phase === undefined) return Effect.void;
         lines.set(threadId, { text: clipGadgetText(summary, GADGET_LINE_MAX_LENGTH), phase });
         return notify;
@@ -401,6 +500,60 @@ export const layer = Layer.effect(
       ),
     ).pipe(Effect.forkScoped);
 
+    const readLinked = Effect.fn("GadgetService.readLinked")(function* (finished: boolean) {
+      const threads = yield* linkedThreads.read({ finished });
+      const now = yield* nowMs;
+      const next = new Map<ThreadId, GadgetBoardEntry>();
+      if (!finished) {
+        // This read did not ask for finished threads, so the ones already shown stay.
+        for (const [threadId, entry] of linkedBoard) {
+          if (entry.row.phase === "done" || entry.row.phase === "failed") next.set(threadId, entry);
+        }
+      }
+      const live = new Set<ThreadId>();
+      for (const thread of threads) {
+        const entry = projectLinkedGadgetEntry(thread, now);
+        if (entry === null) continue;
+        next.set(thread.threadId, entry);
+        if (entry.row.phase !== "done" && entry.row.phase !== "failed") live.add(thread.threadId);
+      }
+      const stoppedBeingLive = [...linkedLive].some((threadId) => !live.has(threadId));
+      const before = rowsFingerprint(linkedBoard.values());
+      linkedBoard = next;
+      linkedLive = live;
+      if (rowsFingerprint(next.values()) !== before) yield* notify;
+      return stoppedBeingLive;
+    });
+    const refreshLinked = Effect.suspend(() => {
+      const finished = linkedPolls % LINKED_FINISHED_EVERY_POLLS === 0;
+      linkedPolls += 1;
+      return readLinked(finished).pipe(
+        // A thread that just stopped being live has most likely finished; say so now.
+        Effect.flatMap((stoppedBeingLive) =>
+          stoppedBeingLive && !finished ? readLinked(true) : Effect.void,
+        ),
+      );
+    }).pipe(linkedLock.withPermits(1));
+    yield* Effect.forever(
+      Effect.sleep(LINKED_POLL).pipe(
+        Effect.andThen(
+          Effect.suspend(() => (connections.size === 0 ? Effect.void : refreshLinked)),
+        ),
+        Effect.catchCause((cause) => Effect.logWarning("gadget linked refresh failed", { cause })),
+      ),
+    ).pipe(Effect.forkScoped);
+
+    yield* Effect.forever(
+      linkedThreads.changed.pipe(
+        Effect.andThen(
+          Effect.suspend(() => (connections.size === 0 ? Effect.void : readLinked(false))).pipe(
+            linkedLock.withPermits(1),
+          ),
+        ),
+        Effect.catchCause((cause) => Effect.logWarning("gadget linked refresh failed", { cause })),
+      ),
+    ).pipe(Effect.forkScoped);
+
     const toGadget = (stored: GadgetStore.StoredGadget): Gadget => {
       const live = [...connections].find((connection) => connection.gadgetId === stored.id);
       return {
@@ -443,7 +596,7 @@ export const layer = Layer.effect(
         );
       // Permissions are read fresh so a change in Settings applies to a connected gadget.
       const current = yield* store.get(gadget.id);
-      const entry = board.get(command.thread);
+      const entry = entryOf(command.thread);
       if (
         entry === undefined ||
         (current.projectIds.length > 0 && !current.projectIds.includes(entry.projectId))
@@ -454,6 +607,9 @@ export const layer = Layer.effect(
         case "approve":
         case "decline": {
           if (!current.permissions.respond) return yield* refused("This gadget may not answer.");
+          if (entry.linked !== undefined) {
+            return yield* refused(`Answer this on ${entry.linked.label}.`);
+          }
           if (
             entry.requestId === null ||
             entry.row.request !== command.request ||
@@ -479,6 +635,13 @@ export const layer = Layer.effect(
         }
         case "stop": {
           if (!current.permissions.stop) return yield* refused("This gadget may not stop threads.");
+          if (entry.linked !== undefined) {
+            yield* linkedThreads
+              .stop(entry.linked.environmentId, command.thread)
+              .pipe(Effect.catch(failed("Could not stop the thread.")));
+            yield* refreshLinked.pipe(Effect.ignore);
+            return;
+          }
           yield* threads
             .interruptThread({
               projectId: entry.projectId,
@@ -492,6 +655,9 @@ export const layer = Layer.effect(
         case "send": {
           if (!current.permissions.send)
             return yield* refused("This gadget may not send messages.");
+          if (entry.linked !== undefined) {
+            return yield* refused(`Send this from ${entry.linked.label}.`);
+          }
           yield* threads
             .sendToThread({
               projectId: entry.projectId,
@@ -509,7 +675,7 @@ export const layer = Layer.effect(
         }
         case "summarize": {
           const summary = yield* summaries
-            .summarize({ threadId: command.thread })
+            .summarize({ threadId: command.thread, environmentId: entry.linked?.environmentId })
             .pipe(Effect.catch(failed("Could not summarize the thread.")));
           yield* Queue.offer(connection.outbound, {
             t: "summary",
@@ -541,7 +707,12 @@ export const layer = Layer.effect(
             Effect.suspend(() => {
               connections.delete(connection);
               // Nobody keeps an unwatched board current, so the next gadget reloads it.
-              if (connections.size === 0) boardLoaded = false;
+              if (connections.size === 0) {
+                boardLoaded = false;
+                linkedBoard = new Map();
+                linkedLive = new Set();
+                linkedPolls = 0;
+              }
               return reconcileLines;
             }),
         );
@@ -567,11 +738,20 @@ export const layer = Layer.effect(
           boardLock.withPermits(1),
           Effect.catchCause((cause) => Effect.logWarning("gadget board load failed", { cause })),
         );
+        // Not waited for: a linked environment that is slow to answer must not hold up the rows here.
+        if (linkedPolls === 0) {
+          yield* refreshLinked.pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("gadget linked refresh failed", { cause }),
+            ),
+            Effect.forkIn(layerScope),
+          );
+        }
 
         const sent = new Map<ThreadId, string>();
         const sync = Effect.gen(function* () {
           const current = yield* store.get(gadget.id).pipe(Effect.orElseSucceed(() => gadget));
-          const rows = selectGadgetRows(board.values(), current, hello.caps.rows, lines);
+          const rows = selectGadgetRows(entries(), current, hello.caps.rows, lines);
           const visible = new Set(rows.map((row) => row.id));
           connection.shown = visible;
           for (const id of sent.keys()) {

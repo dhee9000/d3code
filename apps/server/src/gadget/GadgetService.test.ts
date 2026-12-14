@@ -1,13 +1,18 @@
 import { assert, it } from "@effect/vitest";
 import {
+  EnvironmentId,
   GADGET_DEFAULT_SETTINGS,
   type GadgetBinding,
   type GadgetCapabilities,
   type GadgetPhase,
+  type OrchestrationV2ThreadShell,
   ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
 
+import * as DateTime from "effect/DateTime";
+
+import type * as GadgetLinkedThreads from "./GadgetLinkedThreads.ts";
 import * as GadgetService from "./GadgetService.ts";
 
 const entry = (id: string, phase: GadgetPhase, at: number, project = "project-1") => ({
@@ -105,4 +110,43 @@ it("settings are refused when they bind a control or gesture the gadget does not
   );
   // Nothing is known about a gadget that has never connected.
   assert.isNull(refuse([{ c: 7, g: "tap", a: "ok" }], null));
+});
+
+it("a linked environment's thread never carries a request key, so the gadget cannot approve it", () => {
+  const threadId = ThreadId.make("thread:linked");
+  const shell = {
+    id: threadId,
+    projectId: ProjectId.make("project-1"),
+    title: "Linked",
+    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+    archivedAt: null,
+    deletedAt: null,
+    status: "running",
+    activityRunStatus: "running",
+    pendingRuntimeRequest: { id: "req_1", kind: "command", createdAt: DateTime.makeUnsafe(0) },
+    settledOverride: null,
+    modelSelection: { instanceId: "codex", model: "gpt" },
+    updatedAt: DateTime.makeUnsafe(1_000),
+  } as unknown as OrchestrationV2ThreadShell;
+  const linked = {
+    environmentId: EnvironmentId.make("env-laptop"),
+    environmentLabel: "Laptop",
+    threadId,
+    projectId: ProjectId.make("project-1"),
+    projectTitle: "Project",
+    title: "Linked",
+    status: "running",
+    updatedMs: 1_000,
+    detail: { shell, ask: "Run rm?" },
+  } satisfies GadgetLinkedThreads.LinkedGadgetThread;
+  const entry = GadgetService.projectLinkedGadgetEntry(linked, 2_000);
+  assert.strictEqual(entry?.row.phase, "approval");
+  assert.isNull(entry?.requestId);
+  assert.isUndefined(entry?.row.request);
+  assert.strictEqual(entry?.row.ask, "Answer on Laptop: Run rm?");
+  // Before the thread itself has been read, the list alone only says it is at work.
+  assert.strictEqual(
+    GadgetService.projectLinkedGadgetEntry({ ...linked, detail: null }, 2_000)?.row.phase,
+    "working",
+  );
 });

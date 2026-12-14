@@ -47,6 +47,7 @@ import * as ThreadBoardService from "./ThreadBoardService.ts";
 import * as ThreadTurnClassifier from "./ThreadTurnClassifier.ts";
 import * as BotService from "../bots/BotService.ts";
 import * as BotStore from "../bots/BotStore.ts";
+import * as GadgetLinkedThreads from "../gadget/GadgetLinkedThreads.ts";
 import * as GadgetService from "../gadget/GadgetService.ts";
 import * as GadgetStore from "../gadget/GadgetStore.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
@@ -389,6 +390,15 @@ const layerGadgetServiceProvided = GadgetService.layer.pipe(
       layerThreadManagementProvided,
       ProjectStore.layer,
       layerThreadStatusSummaryProvided,
+      // Layers memoize by reference, so these are the links Settings and agents use.
+      GadgetLinkedThreads.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer)),
+            PeerThreadRelay.layer.pipe(Layer.provide(PeerLinks.layer)),
+          ),
+        ),
+      ),
     ),
   ),
 );
