@@ -230,6 +230,23 @@ export const writesWithCapability = <P, A, E, R>(handle: (params: P) => Effect.E
     () => writingCaller,
   );
 
+/**
+ * Refuses a caller that could not send to `threadId`: what it is about to change reaches that
+ * thread as instructions, so its modes bound the caller just as they bound a send.
+ */
+export const assertMayInstructThread = Effect.fn("McpToolAccess.assertMayInstructThread")(
+  function* (threadId: ThreadId) {
+    const caller = yield* writingCaller;
+    if (threadId === caller.scope.thread?.threadId) return;
+    const target = yield* caller.threads
+      .getThreadShell(threadId)
+      .pipe(Effect.mapError(unavailable));
+    if (target === null || target.deletedAt !== null) return;
+    yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
+    yield* assertSameLink(caller, target);
+  },
+);
+
 export const writesThreads = <P, A, E, R>(
   threads: (params: P) => ReadonlyArray<ThreadId | undefined>,
   handle: (params: P) => Effect.Effect<A, E, R>,

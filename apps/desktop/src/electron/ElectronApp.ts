@@ -7,6 +7,26 @@ import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
 
+/**
+ * Runs `make` with the app unable to make itself the handler of a URL scheme, for a library
+ * that claims one as it starts. On macOS a claim takes the scheme from the app that had it.
+ */
+export function withoutClaimingUrlSchemes<A>(make: () => A): A {
+  const claim = Electron.app.setAsDefaultProtocolClient;
+  Electron.app.setAsDefaultProtocolClient = () => false;
+  try {
+    return make();
+  } finally {
+    Electron.app.setAsDefaultProtocolClient = claim;
+  }
+}
+
+/** Gives up a URL scheme this app holds, which hands it to another app that declares it. */
+export function releaseUrlScheme(scheme: string): void {
+  if (Electron.app.isDefaultProtocolClient(scheme))
+    Electron.app.removeAsDefaultProtocolClient(scheme);
+}
+
 export interface ElectronAppMetadata {
   readonly appVersion: string;
   readonly appPath: string;

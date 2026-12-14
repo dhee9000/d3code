@@ -127,6 +127,10 @@ const ProbeToolkit = Toolkit.make(
     ...probe,
     parameters: Schema.Struct({ threadId: Schema.optional(ThreadId) }),
   }),
+  Tool.make("instructs_thread", {
+    ...probe,
+    parameters: Schema.Struct({ threadId: ThreadId }),
+  }),
   Tool.make("starts_threads", {
     ...probe,
     parameters: Schema.Struct({
@@ -147,6 +151,9 @@ const probeHandlers: McpToolAccess.Handlers<typeof ProbeToolkit.tools> = {
   writes_threads: McpToolAccess.writesThreads(
     (input) => [input.threadId],
     () => ran,
+  ),
+  instructs_thread: McpToolAccess.writes((input) =>
+    McpToolAccess.assertMayInstructThread(input.threadId).pipe(Effect.andThen(ran)),
   ),
   starts_threads: McpToolAccess.startsThreads(
     (input) => input,
@@ -192,6 +199,7 @@ export const refusedAtCompileTime = () => {
       writes: unchecked,
       writes_with_capability: unchecked,
       writes_threads: unchecked,
+      instructs_thread: unchecked,
       starts_threads: unchecked,
       writes_environment: unchecked,
       writes_owner_work: unchecked,
@@ -291,6 +299,15 @@ it.effect.each([
   ["writes", linkedClient, {}, "capability_denied"],
   ["writes_with_capability", linkedClient, {}, "capability_denied"],
   ["writes", fullAccessLinkedClient, {}, "ran"],
+
+  ["instructs_thread", supervised, { threadId: supervisedThreadId }, "ran"],
+  [
+    "instructs_thread",
+    supervised,
+    { threadId: fullAccessThreadId },
+    "runtime_mode_escalation_denied",
+  ],
+  ["instructs_thread", fullAccess, { threadId: supervisedThreadId }, "ran"],
 
   ["writes_threads", supervised, {}, "ran"],
   ["writes_threads", supervised, { threadId: planThreadId }, "ran"],

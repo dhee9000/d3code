@@ -21,6 +21,12 @@ export const layer = McpToolAccess.toLayer(BotsToolkit, {
   t3_bot_save: McpToolAccess.writes((input) =>
     Effect.gen(function* () {
       const bots = yield* BotStore.BotStore;
+      // A bot's identity and memory are sent to its main chat as instructions on every turn.
+      if (input.id !== undefined) {
+        const bot = yield* bots.get(input.id).pipe(Effect.mapError(failure));
+        if (bot.mainThreadId !== null)
+          yield* McpToolAccess.assertMayInstructThread(bot.mainThreadId);
+      }
       return yield* bots.save(input).pipe(Effect.mapError(failure));
     }),
   ),
