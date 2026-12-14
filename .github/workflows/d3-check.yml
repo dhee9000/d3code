@@ -1,0 +1,44 @@
+name: D3 Code check
+
+# Fork-only: ci.yml needs runners a fork does not have, so its jobs never
+# start there. This runs the same format, lint and type check on a hosted one.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d3-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: D3 check
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # checkout's credential cleanup runs submodule foreach, which fails on
+      # the orphaned gitlinks in the vendored .repos tree.
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Check i18n catalogs
+        run: vp run i18n:check
+
+      - name: Check
+        run: vpr check
