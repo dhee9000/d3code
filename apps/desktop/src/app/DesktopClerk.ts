@@ -27,6 +27,7 @@ import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopUserData from "./DesktopUserData.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import { desktopFlavor } from "./DesktopFlavor.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 
 declare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;
@@ -106,6 +107,18 @@ const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
 );
 
 function createDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean) {
+  // Clerk claims its renderer scheme for links. A flavor's pages are on `t3code` as well, and
+  // claiming that would take the official app's links; a flavor's own links use its own scheme.
+  if (desktopFlavor.official) return makeDesktopClerkBridge(tokenDirectory, isDevelopment);
+  const bridge = ElectronApp.withoutClaimingUrlSchemes(() =>
+    makeDesktopClerkBridge(tokenDirectory, isDevelopment),
+  );
+  // Earlier flavor builds claimed it on every launch, and the claim outlives them.
+  ElectronApp.releaseUrlScheme(ElectronProtocol.getDesktopScheme(isDevelopment));
+  return bridge;
+}
+
+function makeDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean) {
   return createClerkBridge({
     storage: storage({ path: tokenDirectory }),
     manageSingleInstanceLock: false,
