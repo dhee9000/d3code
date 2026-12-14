@@ -7,7 +7,7 @@ import { environmentPresentations, environmentSummaries } from "../state/present
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { selectHomeEnvironmentId } from "./selectHomeEnvironment";
 
-const homeEnvironmentIdAtom = Atom.make((get) => {
+export const homeEnvironmentIdAtom = Atom.make((get) => {
   // Server configurations stay cached while an environment is away, so connection is asked apart.
   const connected = new Set(get(environmentSummaries.connectedEnvironmentIdsAtom));
   const configs = get(environmentPresentations.serverConfigsAtom);
