@@ -10,6 +10,10 @@
 #ifndef GADGET_CFG_ASK_BYTES
 #define GADGET_CFG_ASK_BYTES 512
 #endif
+/* What the thread is doing. The wire allows GADGET_LINE_SIZE; plain text fits whole in this. */
+#ifndef GADGET_CFG_LINE_BYTES
+#define GADGET_CFG_LINE_BYTES 160
+#endif
 #ifndef GADGET_CFG_SUMMARY_BYTES
 #define GADGET_CFG_SUMMARY_BYTES 512
 #endif
@@ -31,6 +35,7 @@ typedef struct {
   char project[GADGET_PROJECT_SIZE];
   char request[GADGET_REQUEST_KEY_SIZE];
   char ask[GADGET_CFG_ASK_BYTES + 1];
+  char line[GADGET_CFG_LINE_BYTES + 1];
   int64_t at;
   uint64_t since_ms; /* when it entered this phase, on the local clock */
   uint8_t phase;

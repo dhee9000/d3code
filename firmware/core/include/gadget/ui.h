@@ -15,6 +15,11 @@ typedef struct {
   bool drawn;
   uint32_t hold_start; /* a touch button being held, in LVGL ticks */
   bool hold_done;
+  /* The line that is scrolling sideways and since when, so a redraw carries on where it was. */
+  char line_id[GADGET_THREAD_ID_SIZE];
+  uint32_t line_hash;
+  uint32_t line_start;
+  bool asleep;
 } gadget_ui_t;
 
 /* Call after lv_init() and after the display is created. */

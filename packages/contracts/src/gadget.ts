@@ -27,6 +27,7 @@ export const GADGET_NAME_MAX_LENGTH = 40;
 export const GADGET_TITLE_MAX_LENGTH = 48;
 export const GADGET_PROJECT_MAX_LENGTH = 24;
 export const GADGET_ASK_MAX_LENGTH = 400;
+export const GADGET_LINE_MAX_LENGTH = 160;
 export const GADGET_TEXT_MAX_LENGTH = 600;
 export const GADGET_PAIRING_CODE_LENGTH = 8;
 export const GADGET_PAIRING_CODE_TTL_MS = 5 * 60 * 1000;
@@ -113,6 +114,8 @@ export const GadgetThreadRow = Schema.Struct({
   request: Schema.optionalKey(GadgetRequestKey),
   /** That request in plain words, cut to fit. */
   ask: Schema.optionalKey(Schema.String),
+  /** What the thread is doing or last did, in a sentence or two. */
+  line: Schema.optionalKey(Schema.String),
   /** Unix seconds of the thread's last change. */
   at: Schema.Int,
 });

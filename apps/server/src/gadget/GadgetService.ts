@@ -2,6 +2,7 @@ import {
   CommandId,
   EnvironmentId,
   GADGET_ASK_MAX_LENGTH,
+  GADGET_LINE_MAX_LENGTH,
   GADGET_PROJECT_MAX_LENGTH,
   GADGET_PROTOCOL_VERSION,
   GADGET_REQUEST_KEY_LENGTH,
@@ -31,10 +32,11 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import type * as Scope from "effect/Scope";
+import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
@@ -153,11 +155,18 @@ function projectGadgetEntry(input: {
   };
 }
 
+/** A thread's running summary, and the phase its row was in when the summary arrived. */
+export interface GadgetStatusLine {
+  readonly text: string;
+  readonly phase: GadgetPhase;
+}
+
 /** The rows one gadget shows: its followed projects, most urgent first, no more than it asked for. */
 export function selectGadgetRows(
   entries: Iterable<GadgetBoardEntry>,
   gadget: Pick<GadgetStore.StoredGadget, "projectIds">,
   limit: number,
+  lines: ReadonlyMap<ThreadId, GadgetStatusLine> = new Map(),
 ): ReadonlyArray<GadgetThreadRow> {
   const rows: Array<GadgetThreadRow> = [];
   for (const entry of entries) {
@@ -170,7 +179,12 @@ export function selectGadgetRows(
       (left, right) =>
         PHASE_ORDER.indexOf(left.phase) - PHASE_ORDER.indexOf(right.phase) || right.at - left.at,
     )
-    .slice(0, limit);
+    .slice(0, limit)
+    .map((row) => {
+      const line = lines.get(row.id);
+      // A summary written in another phase describes a state the thread has left.
+      return line === undefined || line.phase !== row.phase ? row : { ...row, line: line.text };
+    });
 }
 
 const rowFingerprint = (row: GadgetThreadRow) => JSON.stringify(row);
@@ -179,6 +193,8 @@ interface Connection {
   readonly gadgetId: GadgetId;
   readonly outbound: Queue.Queue<GadgetServerMessage>;
   readonly changed: Queue.Queue<void>;
+  /** The threads this gadget has rows for; only these have their summaries kept running. */
+  shown: ReadonlySet<ThreadId>;
   battery: number | null;
 }
 
@@ -196,6 +212,10 @@ export const layer = Layer.effect(
     const dirty = new Set<ThreadId>();
     const wake = yield* Queue.sliding<void>(1);
     const boardLock = yield* Semaphore.make(1);
+    const layerScope = yield* Effect.scope;
+    const lines = new Map<ThreadId, GadgetStatusLine>();
+    const lineWatchers = new Map<ThreadId, Scope.Closeable>();
+    const lineLock = yield* Semaphore.make(1);
     // The board is only kept current while a gadget is connected.
     let boardLoaded = false;
 
@@ -207,6 +227,59 @@ export const layer = Layer.effect(
         discard: true,
       }),
     );
+
+    // The only place that names the summary source, which is asked for as long as this stream is open.
+    const statusLines = (threadId: ThreadId) =>
+      summaries.watch(threadId).pipe(Stream.map((result) => result.summary));
+
+    const watchLine = Effect.fn("GadgetService.watchLine")(function* (threadId: ThreadId) {
+      yield* Stream.runForEach(statusLines(threadId), (summary) => {
+        const phase = board.get(threadId)?.row.phase;
+        if (phase === undefined) return Effect.void;
+        lines.set(threadId, { text: clipGadgetText(summary, GADGET_LINE_MAX_LENGTH), phase });
+        return notify;
+      });
+    });
+
+    /**
+     * Keeps a summary running for each thread some connected gadget shows, and for no other: every
+     * summary spends the owner's model usage.
+     */
+    const reconcileLines = Effect.suspend(() => {
+      const wanted = new Set<ThreadId>();
+      for (const connection of connections) {
+        for (const threadId of connection.shown) wanted.add(threadId);
+      }
+      const stale = [...lineWatchers].filter(([threadId]) => !wanted.has(threadId));
+      const missing = [...wanted].filter((threadId) => !lineWatchers.has(threadId));
+      return Effect.forEach(
+        stale,
+        ([threadId, watcher]) => {
+          lineWatchers.delete(threadId);
+          lines.delete(threadId);
+          return Scope.close(watcher, Exit.void);
+        },
+        { discard: true },
+      ).pipe(
+        Effect.andThen(
+          Effect.forEach(
+            missing,
+            Effect.fnUntraced(function* (threadId) {
+              const watcher = yield* Scope.fork(layerScope);
+              lineWatchers.set(threadId, watcher);
+              yield* watchLine(threadId).pipe(
+                // A thread with no summary keeps its row; it only goes without the line.
+                Effect.catchCause((cause) =>
+                  Effect.logDebug("gadget status line stopped", { threadId, cause }),
+                ),
+                Effect.forkIn(watcher),
+              );
+            }),
+            { discard: true },
+          ),
+        ),
+      );
+    }).pipe(lineLock.withPermits(1));
 
     const readEntry = Effect.fn("GadgetService.readEntry")(function* (
       thread: AgentAwarenessThread,
@@ -417,15 +490,17 @@ export const layer = Layer.effect(
           gadgetId: gadget.id,
           outbound,
           changed: yield* Queue.sliding<void>(1),
+          shown: new Set(),
           battery: null,
         };
         yield* Effect.acquireRelease(
           Effect.sync(() => connections.add(connection)),
           () =>
-            Effect.sync(() => {
+            Effect.suspend(() => {
               connections.delete(connection);
               // Nobody keeps an unwatched board current, so the next gadget reloads it.
               if (connections.size === 0) boardLoaded = false;
+              return reconcileLines;
             }),
         );
         yield* store
@@ -446,8 +521,9 @@ export const layer = Layer.effect(
         const sent = new Map<ThreadId, string>();
         const sync = Effect.gen(function* () {
           const current = yield* store.get(gadget.id).pipe(Effect.orElseSucceed(() => gadget));
-          const rows = selectGadgetRows(board.values(), current, hello.caps.rows);
+          const rows = selectGadgetRows(board.values(), current, hello.caps.rows, lines);
           const visible = new Set(rows.map((row) => row.id));
+          connection.shown = visible;
           for (const id of sent.keys()) {
             if (visible.has(id)) continue;
             sent.delete(id);
@@ -459,6 +535,7 @@ export const layer = Layer.effect(
             sent.set(row.id, encoded);
             yield* Queue.offer(outbound, { t: "thread", row });
           }
+          yield* reconcileLines;
         });
         yield* sync;
         yield* Effect.forever(Queue.take(connection.changed).pipe(Effect.andThen(sync))).pipe(

@@ -35,5 +35,6 @@ Choose **Remove gadget** in **Settings → Gadgets**. The gadget is disconnected
 ## Notes
 
 - A gadget shows threads that are working, waiting for an approval or an answer, failed, or recently finished. A question that needs an answer is shown on the gadget and answered in the app.
+- Each thread a connected gadget shows gets a short running summary of what it is doing. These are the same summaries companion mode shows, written by your text generation model, so they use that model while a gadget is connected and stop when none is.
 - Threads ask for approval according to their [permission mode](./permission-modes.md); a gadget answers the same requests the app would show you.
 - Agents can see your gadgets and whether each is connected, but cannot pair, change or remove one.

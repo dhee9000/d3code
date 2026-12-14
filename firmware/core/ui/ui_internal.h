@@ -26,6 +26,7 @@ typedef struct {
 
 extern const gadget_ui_layout_t gadget_ui_tall;
 extern const gadget_ui_layout_t gadget_ui_round;
+extern const gadget_ui_layout_t gadget_ui_wide;
 
 bool ui_online(const gadget_ui_t *ui);
 /* Grey when the board is only the last one known. */
@@ -49,6 +50,11 @@ lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color, co
 /* A label of fixed width and at most `lines` lines, ending in dots when it has more to say. */
 lv_obj_t *ui_label_lines(lv_obj_t *parent, const lv_font_t *font, lv_color_t color,
                          const char *text, int32_t width, int lines);
+/* What the row is doing in one line `width` wide: its status line, or its phase (and project,
+   where the row does not show that itself) when it has none. The selected row's scrolls sideways
+   when it is too long; the others end in dots. */
+lv_obj_t *ui_row_line(gadget_ui_t *ui, lv_obj_t *parent, const lv_font_t *font,
+                      const gadget_row_t *row, int32_t width, bool selected, bool with_project);
 /* The ask and any summary, stacked in `body`. */
 void ui_fill_body(gadget_ui_t *ui, lv_obj_t *body, gadget_row_t *row, const lv_font_t *font,
                   const lv_font_t *small, int32_t width);

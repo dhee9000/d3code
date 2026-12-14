@@ -26,6 +26,7 @@ typedef struct {
   const char *project;
   const char *request; /* NULL when absent */
   const char *ask;     /* NULL when absent */
+  const char *line;    /* NULL when absent */
   gadget_phase_t phase;
   int64_t at;
 } gadget_row_view_t;

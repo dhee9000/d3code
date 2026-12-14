@@ -20,7 +20,8 @@ static gadget_ui_t ui;
 static gadget_controls_t controls;
 
 static const gadget_board_t *const boards[] = {&host_board_tall, &host_board_tall_touch,
-                                               &host_board_round, &host_board_round_240};
+                                               &host_board_wide, &host_board_round,
+                                               &host_board_round_240};
 
 static const struct {
   const char *name;
@@ -42,7 +43,7 @@ static struct {
 
 static void usage(void) {
   fprintf(stderr,
-          "gadget-sim --board host-tall|host-tall-touch|host-round|host-round-240\n"
+          "gadget-sim --board host-tall|host-tall-touch|host-wide|host-round|host-round-240\n"
           "           [--url http://HOST:PORT] [--pair CODE]\n"
           "           [--state FILE] [--demo] [--fixtures FILE] [--headless] [--battery]\n"
           "           [--script STEPS] [--screenshot OUT.bmp] [--exit-after MS]\n"

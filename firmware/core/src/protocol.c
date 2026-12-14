@@ -201,16 +201,18 @@ static bool decode_row(const doc_t *doc, int row, gadget_row_view_t *out) {
   int project = find_key(doc, row, "project");
   int request = find_key(doc, row, "request");
   int ask = find_key(doc, row, "ask");
+  int line = find_key(doc, row, "line");
   out->id = take_string(doc, id);
   out->title = take_string(doc, title);
   out->project = take_string(doc, project);
   out->request = request < 0 ? NULL : take_string(doc, request);
   out->ask = ask < 0 ? NULL : take_string(doc, ask);
+  out->line = line < 0 ? NULL : take_string(doc, line);
   if (!short_id(out->id) || out->title == NULL || out->project == NULL) return false;
   if (request >= 0 && (out->request == NULL || strlen(out->request) >= GADGET_REQUEST_KEY_SIZE)) {
     return false;
   }
-  return ask < 0 || out->ask != NULL;
+  return (ask < 0 || out->ask != NULL) && (line < 0 || out->line != NULL);
 }
 
 bool gadget_decode_server(char *frame, size_t len, gadget_server_msg_t *out) {

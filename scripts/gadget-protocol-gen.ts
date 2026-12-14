@@ -4,6 +4,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   GADGET_ASK_MAX_LENGTH,
+  GADGET_LINE_MAX_LENGTH,
   GADGET_MAX_FRAME_BYTES,
   GADGET_MAX_ROWS,
   GADGET_NAME_MAX_LENGTH,
@@ -77,6 +78,7 @@ export function renderGadgetProtocolHeader(): string {
     define("GADGET_TITLE_SIZE", bytes(GADGET_TITLE_MAX_LENGTH)),
     define("GADGET_PROJECT_SIZE", bytes(GADGET_PROJECT_MAX_LENGTH)),
     define("GADGET_ASK_SIZE", bytes(GADGET_ASK_MAX_LENGTH)),
+    define("GADGET_LINE_SIZE", bytes(GADGET_LINE_MAX_LENGTH)),
     define("GADGET_TEXT_SIZE", bytes(GADGET_TEXT_MAX_LENGTH)),
     "",
     "/* Thread phases, in the order of GadgetPhase. */",
@@ -119,6 +121,7 @@ export const GADGET_PROTOCOL_FIXTURES: {
         title: "Fix the flaky login test",
         project: "t3code",
         phase: "working",
+        line: "Reading the login test and the two helpers it calls.",
         at: 1797175058,
       },
     },

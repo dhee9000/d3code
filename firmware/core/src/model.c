@@ -130,6 +130,7 @@ bool gadget_model_upsert(gadget_model_t *model, const gadget_row_view_t *view, u
   gadget_utf8_copy(row->title, sizeof(row->title), view->title);
   gadget_utf8_copy(row->project, sizeof(row->project), view->project);
   gadget_utf8_copy(row->ask, sizeof(row->ask), view->ask != NULL ? view->ask : "");
+  gadget_utf8_copy(row->line, sizeof(row->line), view->line != NULL ? view->line : "");
   strcpy(row->request, request);
   row->phase = (uint8_t)view->phase;
   row->at = view->at;

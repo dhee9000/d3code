@@ -96,6 +96,7 @@ static void test_limits(void) {
   gadget_row_view_t big = row("t00", GADGET_PHASE_APPROVAL, 1);
   big.title = long_title;
   big.ask = long_ask;
+  big.line = long_ask;
   CHECK(gadget_model_upsert(&model, &big, 0));
   gadget_row_t *stored = gadget_model_find(&model, "t00");
   CHECK(strlen(stored->title) == GADGET_TITLE_SIZE - 1);
@@ -104,8 +105,14 @@ static void test_limits(void) {
   CHECK(strcmp(stored->ask + strlen(stored->ask) - 3, "...") == 0);
   CHECK(strlen(stored->ask) - 3 == gadget_utf8_clip(long_ask, GADGET_CFG_ASK_BYTES - 3));
 
+  CHECK(strlen(stored->line) <= GADGET_CFG_LINE_BYTES && strlen(stored->line) % 3 == 0);
+  CHECK(strcmp(stored->line + strlen(stored->line) - 3, "...") == 0);
+  /* A row sent again without its line has none. */
+  big.line = NULL;
+  CHECK(gadget_model_upsert(&model, &big, 0) && stored->line[0] == '\0');
+
   /* The whole core state has to fit beside LVGL and Wi-Fi on a 512 KB board. */
-  CHECK(sizeof(gadget_model_t) < 16 * 1024 || GADGET_CFG_ROWS > 16);
+  CHECK(sizeof(gadget_model_t) < 20 * 1024 || GADGET_CFG_ROWS > 16);
 }
 
 static void test_session(void) {

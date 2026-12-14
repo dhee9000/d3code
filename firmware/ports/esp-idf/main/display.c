@@ -81,7 +81,11 @@ void display_panel_start(const board_display_t *board) {
   ESP_ERROR_CHECK(esp_lcd_panel_init(board->panel));
   ESP_ERROR_CHECK(esp_lcd_panel_invert_color(board->panel, GADGET_LCD_INVERT));
   ESP_ERROR_CHECK(esp_lcd_panel_set_gap(board->panel, GADGET_LCD_OFFSET_X, GADGET_LCD_OFFSET_Y));
-  ESP_ERROR_CHECK(esp_lcd_panel_mirror(board->panel, GADGET_LCD_MIRROR_X, GADGET_LCD_MIRROR_Y));
+#if GADGET_LCD_SWAP_XY
+  ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(board->panel, true));
+#endif
+  ESP_ERROR_CHECK(esp_lcd_panel_mirror(board->panel, GADGET_LCD_MIRROR_X != GADGET_LCD_FLIP,
+                                       GADGET_LCD_MIRROR_Y != GADGET_LCD_FLIP));
   ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(board->panel, true));
 }
 #endif

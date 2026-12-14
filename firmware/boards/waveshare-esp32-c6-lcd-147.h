@@ -1,5 +1,6 @@
-/* Waveshare ESP32-C6-LCD-1.47 as it ships: ESP32-C6FH4 (4 MB flash, no PSRAM), a 172x320 ST7789,
-   one WS2812 and BOOT as its only button. */
+/* Waveshare ESP32-C6-LCD-1.47 as it ships: an ESP32-C6 with no PSRAM, a 172x320 ST7789, one
+   WS2812 and BOOT as its only button. Units carry 4 MB (FH4) or 8 MB (FH8) of flash; the image
+   is laid out for 4 MB and runs on both. */
 #define GADGET_BOARD_NAME "waveshare-esp32-c6-lcd-147"
 
 #define GADGET_BOARD_DISPLAY 1
@@ -26,8 +27,7 @@
 #define GADGET_PIN_BACKLIGHT 22
 #define GADGET_BACKLIGHT_ACTIVE_HIGH 1
 #define GADGET_LCD_SPI_HZ (40 * 1000 * 1000)
-/* Not yet confirmed on hardware: a picture shifted sideways wants another offset, a negative one
-   wants INVERT flipped, and red swapped with blue wants BGR flipped. */
+/* Confirmed on hardware. The 172 columns sit in the middle of the controller's 240. */
 #define GADGET_LCD_OFFSET_X 34
 #define GADGET_LCD_OFFSET_Y 0
 #define GADGET_LCD_INVERT 1

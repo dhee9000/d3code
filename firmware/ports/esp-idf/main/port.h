@@ -18,6 +18,13 @@
 #ifndef GADGET_LCD_MIRROR_Y
 #define GADGET_LCD_MIRROR_Y 0
 #endif
+/* Turning the picture: SWAP_XY lays it on its side, FLIP turns it half way round. */
+#ifndef GADGET_LCD_SWAP_XY
+#define GADGET_LCD_SWAP_XY 0
+#endif
+#ifndef GADGET_LCD_FLIP
+#define GADGET_LCD_FLIP 0
+#endif
 #ifndef GADGET_LCD_EVEN_AREAS
 #define GADGET_LCD_EVEN_AREAS 0
 #endif

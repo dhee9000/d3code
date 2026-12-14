@@ -18,6 +18,7 @@
         "title": "Fix the flaky login test",
         "project": "t3code",
         "phase": "working",
+        "line": "Reading the login test and the two helpers it calls.",
         "at": 1797175058
       }
     },

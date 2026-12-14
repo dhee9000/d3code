@@ -19,6 +19,7 @@ function(gadget_add_ui)
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_tall.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_round.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_wide.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_12.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_14.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_16.c

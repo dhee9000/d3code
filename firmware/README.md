@@ -10,8 +10,8 @@ This tree is C, not part of the pnpm workspace, and builds with CMake alone.
 
 | Path             | What it is                                                                                                                                                                                                                  |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/`          | Portable C11: protocol, thread model, attention behaviors, app state machine. No OS, sockets, threads or heap; all state lives in one `gadget_app_t` (about 21 KB at 16 rows).                                              |
-| `core/ui/`       | LVGL 9 screens, one builder per layout class (`tall`, `round`) over the same model. A board with no display links none of it.                                                                                               |
+| `core/`          | Portable C11: protocol, thread model, attention behaviors, app state machine. No OS, sockets, threads or heap; all state lives in one `gadget_app_t` (about 24 KB at 16 rows).                                              |
+| `core/ui/`       | LVGL 9 screens, one builder per layout class (`tall`, `wide`, `round`) over the same model. A board with no display links none of it.                                                                                       |
 | `core/tests/`    | CTest unit tests. They need neither LVGL nor SDL.                                                                                                                                                                           |
 | `boards/`        | One declarative header per board.                                                                                                                                                                                           |
 | `ports/host/`    | Desktop simulator: SDL2 window, keyboard and mouse, a small WebSocket and HTTP client over POSIX sockets.                                                                                                                   |
@@ -49,6 +49,7 @@ firmware/build/ports/host/gadget-sim --board host-tall --url http://127.0.0.1:37
 | ----------------- | ---------------------------------------------------------------------------------- |
 | `host-tall`       | The Waveshare ESP32-C6-LCD-1.47 with five buttons.                                 |
 | `host-tall-touch` | The Waveshare ESP32-S3-Touch-LCD-1.47: the same panel with touch.                  |
+| `host-wide`       | The Waveshare ESP32-C6-LCD-1.47 lying on its side (320x172), five buttons.         |
 | `host-round`      | The Waveshare ESP32-S3-Touch-AMOLED-1.75, with keys for a handheld.                |
 | `host-round-240`  | The M5Dial: Up and Down turn the dial, Enter is its press (tap, double tap, hold). |
 
@@ -79,13 +80,14 @@ firmware/ports/host/screenshots.sh firmware/build/ports/host/gadget-sim /tmp/gad
 
 `ports/esp-idf/` is one ESP-IDF v5.4 project. `-DGADGET_BOARD` picks the board and with it the chip, the drivers and the sdkconfig defaults; each board gets its own build directory.
 
-| Board                                 | What it is                                                                                                                   | Controls                                                                                                                                                                          |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `waveshare-esp32-c6-lcd-147`          | Waveshare ESP32-C6-LCD-1.47 as it ships.                                                                                     | BOOT alone: tap for the next row or the next page of an ask (both wrap round), double tap to open a row and to go back, hold to approve or to stop. Declining is done in the app. |
-| `waveshare-esp32-c6-lcd-147-buttons`  | The same with buttons to GND on GPIO3 (Up), GPIO4 (Down), GPIO5 (OK) and GPIO17 (Talk), BOOT as Back, and a motor on GPIO16. | The same five keys as `host-tall`.                                                                                                                                                |
-| `waveshare-esp32-s3-touch-amoled-175` | Waveshare ESP32-S3-Touch-AMOLED-1.75: a 466 px round AMOLED with touch and a battery gauge.                                  | Touch. BOOT is Back; PWR turns the screen off and on.                                                                                                                             |
-| `m5stack-dial`                        | M5Stack Dial: a 240 px round touch screen inside a dial, with a buzzer.                                                      | Turn to move and scroll, press to open, press twice to go back, hold to approve or stop. Touch for the rest, declining included.                                                  |
-| `waveshare-esp32-s3-touch-lcd-147`    | Waveshare ESP32-S3-Touch-LCD-1.47: the tall 172x320 panel with touch and a battery.                                          | Touch. BOOT is Back.                                                                                                                                                              |
+| Board                                 | What it is                                                                                                                             | Controls                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `waveshare-esp32-c6-lcd-147`          | Waveshare ESP32-C6-LCD-1.47 as it ships.                                                                                               | BOOT alone: tap for the next row or the next page of an ask (both wrap round), double tap to open a row and to go back, hold to approve or to stop. Declining is done in the app. |
+| `waveshare-esp32-c6-lcd-147-buttons`  | The same with buttons to GND on GPIO3 (Up), GPIO4 (Down), GPIO5 (OK) and GPIO17 (Talk), BOOT as Back, and a motor on GPIO16.           | The same five keys as `host-tall`.                                                                                                                                                |
+| `waveshare-esp32-c6-lcd-147-wide`     | The board as it ships, lying on its side with the USB plug on the left (`GADGET_LCD_FLIP 1` for the right). Not yet tried on hardware. | The same one button.                                                                                                                                                              |
+| `waveshare-esp32-s3-touch-amoled-175` | Waveshare ESP32-S3-Touch-AMOLED-1.75: a 466 px round AMOLED with touch and a battery gauge.                                            | Touch. BOOT is Back; PWR turns the screen off and on.                                                                                                                             |
+| `m5stack-dial`                        | M5Stack Dial: a 240 px round touch screen inside a dial, with a buzzer.                                                                | Turn to move and scroll, press to open, press twice to go back, hold to approve or stop. Touch for the rest, declining included.                                                  |
+| `waveshare-esp32-s3-touch-lcd-147`    | Waveshare ESP32-S3-Touch-LCD-1.47: the tall 172x320 panel with touch and a battery.                                                    | Touch. BOOT is Back.                                                                                                                                                              |
 
 ```sh
 . ~/esp/esp-idf/export.sh
@@ -125,7 +127,7 @@ An approval is answered only from the detail screen, for the ask the screen has 
 
 Set `GADGET_BOARD_DISPLAY_TOUCH 1` and both layouts grow their touch targets: rows open on a tap, the detail screen gets a back arrow and Approve, Decline, Stop and Summary buttons in place of the hint, and the board needs no key for any of them. In the ESP port, name the controller in `GADGET_TOUCH` and add `i2c` to `GADGET_DRIVERS`; the board header gives `GADGET_PIN_I2C_SDA` and `_SCL`, `GADGET_PIN_TOUCH_INT` (leave it out to poll instead), `GADGET_PIN_TOUCH_RST` if the controller has its own reset, and `GADGET_TOUCH_SWAP_XY`, `_MIRROR_X` and `_MIRROR_Y` to turn its coordinates to the screen's. A new controller is one file in `touch/` with `board_touch_init()` and `board_touch_read()`. Try the layout first on `host-tall-touch` or `host-round-240`.
 
-A display of a new shape needs a builder beside `core/ui/ui_tall.c` and `ui_round.c`; anything else reuses those two.
+A display of a new shape needs a builder beside `core/ui/ui_tall.c`, `ui_wide.c` and `ui_round.c`; anything else reuses those three. A panel mounted another way up needs no builder: `GADGET_LCD_SWAP_XY 1` lays the picture on its side (swap the board's width and height, and move its offset to the other axis), and `GADGET_LCD_FLIP 1` turns it half way round.
 
 ## Fonts
 
@@ -133,7 +135,7 @@ The screens draw with their own Montserrat Medium (`core/ui/fonts/`, 4 bpp, no k
 
 `firmware/tools/gen-fonts.sh` regenerates the files with a pinned `lv_font_conv`; edit the ranges there. It takes the bit depth and `--kerning` as arguments.
 
-The four sizes cost 15, 19, 23 and 33 KB of flash (12, 14, 16 and 20 px). `tall` uses 12, 14 and 16; `round` uses 16 and 20 from 400 px across, else 12 and 14. Leave a size out with `-DGADGET_FONT_20=0` when compiling the screens, or `-DGADGET_FONT_OMIT="20"` in this CMake build; text of that size falls back to the nearest one built, and 14 is always built. Point `LV_FONT_DEFAULT` at `gadget_font_14` as `ports/host/lv_conf.h` does and none of LVGL's fonts is linked.
+The four sizes cost 15, 19, 23 and 33 KB of flash (12, 14, 16 and 20 px). `tall` and `wide` use 12, 14 and 16; `round` uses 16 and 20 from 400 px across, else 12 and 14. Leave a size out with `-DGADGET_FONT_20=0` when compiling the screens, or `-DGADGET_FONT_OMIT="20"` in this CMake build; text of that size falls back to the nearest one built, and 14 is always built. Point `LV_FONT_DEFAULT` at `gadget_font_14` as `ports/host/lv_conf.h` does and none of LVGL's fonts is linked.
 
 A board with flash to spare can add one more font for other scripts with `-DGADGET_FONT_FALLBACK=<lv_font_t name>`: every size looks there for the glyphs it lacks. None ships. For scale, about 3,000 common CJK characters at 16 px take roughly 400 KB at 4 bpp or 200 KB at 2 bpp.
 
