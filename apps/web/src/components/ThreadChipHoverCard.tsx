@@ -10,7 +10,7 @@ import { textDirection } from "~/textDirection";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "./ProjectFavicon";
-import { ThreadHoverCard } from "./ThreadHoverCard";
+import { ThreadHoverCard, ThreadHoverCardFlavor } from "./ThreadHoverCard";
 import { ThreadPullRequestsMiniList } from "./ThreadStatusIndicators";
 import { MiddleTruncate } from "./ui/middle-truncate";
 
@@ -68,6 +68,7 @@ export function ThreadChipHoverCard(props: {
           </div>
         </div>
       ) : null}
+      {shell ? <ThreadHoverCardFlavor environmentId={shell.environmentId} /> : null}
       {shell?.branch ? (
         <div className="flex min-w-0 items-center gap-2">
           <GitBranchIcon className="size-3 shrink-0 stroke-muted-foreground" />

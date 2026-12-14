@@ -6,6 +6,7 @@ import {
   type EnvironmentId,
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
+import { appFlavorName } from "@t3tools/shared/appFlavor";
 import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages, plural, part, n } from "gt-react";
 import { ArrowRightIcon, ClockAlertIcon, PlusIcon, TriangleAlertIcon, XIcon } from "lucide-react";
@@ -788,27 +789,59 @@ function NodeDetails({
   }
   const environment = environments.find((entry) => entry.environmentId === node.environmentId);
   const saved = environment ? renderSavedEnvironment(environment) : null;
+  const plainRow = (entry: EnvironmentPresentation) => (
+    <EnvironmentRow
+      kind={resolveEnvironmentMachineKind(entry.serverConfig)}
+      label={entry.label}
+      subtitle={
+        <>
+          <EnvironmentTransportLabel environment={entry} />
+          {" · "}
+          {connectionStatusTitle(entry.connection, m)}
+          {entry.serverConfig ? ` · ${entry.serverConfig.environment.serverVersion}` : ""}
+        </>
+      }
+    />
+  );
   const note = linksNote(node, gt);
   const loaded = node.outgoing === "loaded";
+  // The other servers on this machine have no card of their own: their rows and the links
+  // between the servers are here, each link under the app that holds it.
+  const flavorOf = (environmentId: EnvironmentId) =>
+    node.shared?.residents.find((resident) => resident.environmentId === environmentId)?.flavor;
+  const appOf = (environmentId: EnvironmentId) => {
+    const flavor = flavorOf(environmentId);
+    return flavor ? appFlavorName(flavor) : node.label;
+  };
   return (
     <>
-      {saved ??
-        (environment ? (
-          <EnvironmentRow
-            kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-            label={environment.label}
-            subtitle={
-              <>
-                <EnvironmentTransportLabel environment={environment} />
-                {" · "}
-                {connectionStatusTitle(environment.connection, m)}
-                {environment.serverConfig
-                  ? ` · ${environment.serverConfig.environment.serverVersion}`
-                  : ""}
-              </>
-            }
-          />
-        ) : null)}
+      {node.shared ? (
+        <p className={cn(SECTION, "max-w-2xl pb-0 text-muted-foreground")}>
+          {gt`${{ apps: node.shared.residents.map((resident) => appOf(resident.environmentId)).join(", ") }} run on this one machine.`}
+        </p>
+      ) : null}
+      {saved ?? (environment ? plainRow(environment) : null)}
+      {node.shared?.residents.slice(1).map((resident) => {
+        const other = environments.find((entry) => entry.environmentId === resident.environmentId);
+        return other ? (
+          <div key={resident.environmentId} className="border-t border-border/60">
+            {renderSavedEnvironment(other) ?? plainRow(other)}
+          </div>
+        ) : null;
+      })}
+      {node.shared && node.shared.links.length > 0 ? (
+        <div className={cn(SECTION, "space-y-4 border-t border-border/60")}>
+          {node.shared.links.map((edge) => (
+            <LinkDetails
+              key={edge.id}
+              edge={edge}
+              sourceLabel={appOf(edge.sourceEnvironmentId)}
+              targetLabel={appOf(edge.link.environmentId)}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      ) : null}
       <div className={cn(SECTION, "space-y-3 border-t border-border/60")}>
         {environment && saved !== null ? <Reconnect environment={environment} /> : null}
         {note ? <p className="max-w-2xl text-muted-foreground">{note}</p> : null}

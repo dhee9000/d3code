@@ -23742,5 +23742,11 @@
   "ca58bb8b31038e0a": "mando gamepad asignaciones asignar botón mantener pulsar aprender",
   "f85aace158832b28": "habla voz leer en voz alta anunciar texto a voz tts velocidad",
   "ed2975620999325a": "voz del sistema voz del servidor texto a voz tts ElevenLabs Kokoro modelo local",
-  "66eb8e46913b633c": "Tablero"
+  "66eb8e46913b633c": "Tablero",
+  "e328824ac5246ebe": ["Se ejecuta en ", ["app"]],
+  "066fc6d3db129702": ["En este equipo: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Sin vincular",
+  "a483407528cdc650": ["Vinculado · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Vinculado · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " se ejecutan en este mismo equipo."]
 }

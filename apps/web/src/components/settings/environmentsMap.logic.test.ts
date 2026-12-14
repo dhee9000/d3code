@@ -9,6 +9,7 @@ import {
   FLEET_STACK_SHOWN_MAX,
   fleetLinkAction,
   fleetLinkOffer,
+  fleetMachineView,
   fleetNameMatches,
   fleetSearch,
   fleetStacks,
@@ -196,6 +197,48 @@ describe("buildFleetGraph", () => {
       ["e", "unknown", "disconnected", null],
       ["f", "loaded", "forbidden", null],
     ]);
+  });
+});
+
+describe("fleetMachineView", () => {
+  it("draws two servers on one machine as one card, and leaves a shared name as two", () => {
+    const d3 = environment("d3", [link("t3", { access: "full-access" }), link("vps")], {
+      label: "mbp",
+      flavor: "d3",
+      sameMachine: [{ environmentId: id("t3"), flavor: "t3" }],
+    });
+    const t3 = environment("t3", [link("vps")], { label: "mbp", flavor: "t3" });
+    const apart = fleetMachineView(
+      build([{ ...d3, sameMachine: [] }, t3, environment("vps", [link("t3")])]),
+    );
+    expect(apart.nodes).toHaveLength(4);
+
+    const graph = fleetMachineView(build([d3, t3, environment("vps", [link("t3")])]));
+    expect(graph.nodes.map((entry) => entry.id)).toEqual([
+      FLEET_CLIENT_NODE_ID,
+      node("d3"),
+      node("vps"),
+    ]);
+    const card = graph.nodes.find((entry) => entry.id === node("d3"));
+    expect(card?.kind === "environment" ? card.shared : undefined).toMatchObject({
+      residents: [
+        { environmentId: id("d3"), flavor: "d3" },
+        { environmentId: id("t3"), flavor: "t3" },
+      ],
+      links: [{ sourceEnvironmentId: id("d3"), link: { access: "full-access" } }],
+    });
+    // Both servers' routes reach the card, their two links to one place are one line, and a
+    // link to the server without a card arrives at the card.
+    expect(graph.edges.filter(isRouteEdge).filter((edge) => edge.to === node("d3"))).toHaveLength(
+      2,
+    );
+    expect(
+      graph.edges.filter((edge) => edge.kind === "link").map((edge) => [edge.from, edge.to]),
+    ).toEqual([
+      [node("d3"), node("vps")],
+      [node("vps"), node("d3")],
+    ]);
+    expectNoOverlap(layoutFleetGraph(graph), new Map());
   });
 });
 

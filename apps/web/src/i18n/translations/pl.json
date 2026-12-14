@@ -25397,5 +25397,11 @@
   "ca58bb8b31038e0a": "gamepad kontroler przypisania mapuj przycisk przytrzymaj naciśnij naucz",
   "f85aace158832b28": "mowa głos czytaj na głos ogłaszaj synteza mowy text to speech tts tempo",
   "ed2975620999325a": "głos systemowy głos serwera synteza mowy text to speech tts ElevenLabs Kokoro model lokalny",
-  "66eb8e46913b633c": "Tablica"
+  "66eb8e46913b633c": "Tablica",
+  "e328824ac5246ebe": ["Działa na ", ["app"]],
+  "066fc6d3db129702": ["Na tym komputerze: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Niepołączone",
+  "a483407528cdc650": ["Połączone · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Połączone · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " działają na tym jednym komputerze."]
 }

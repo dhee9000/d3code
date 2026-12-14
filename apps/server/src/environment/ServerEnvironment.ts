@@ -4,6 +4,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
 } from "@t3tools/contracts";
+import { buildAppFlavor, otherAppFlavors } from "@t3tools/shared/appFlavor";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
 import * as Context from "effect/Context";
@@ -187,6 +188,7 @@ const makeIdentity = Effect.gen(function* () {
 /** @public */
 export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
+  const fileSystem = yield* FileSystem.FileSystem;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const identity = yield* ServerEnvironmentIdentity;
@@ -217,11 +219,29 @@ export const make = Effect.gen(function* () {
     serverConfig.desktopTelemetryControlFd !== undefined;
 
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
+  // Another flavor's server keeps its id in its own home on this disk: an id read there is on
+  // this machine, where a matching machine name or a loopback address only suggests it.
+  const homeDirectory = yield* HostProcess.HomeDirectory;
+  const sameMachineEnvironments = (yield* Effect.forEach(
+    otherAppFlavors(buildAppFlavor),
+    (flavor) =>
+      fileSystem
+        .readFileString(path.join(homeDirectory, flavor.homeDirName, "userdata", "environment-id"))
+        .pipe(
+          Effect.map((raw) => ({ id: raw.trim(), flavor: flavor.id })),
+          Effect.orElseSucceed(() => ({ id: "", flavor: flavor.id })),
+        ),
+    { concurrency: "unbounded" },
+  )).flatMap(({ id, flavor }) =>
+    id === "" || id === environmentId ? [] : [{ environmentId: EnvironmentId.make(id), flavor }],
+  );
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
     serverVersion: packageJson.version,
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
+    ...(buildAppFlavor.official ? {} : { flavor: buildAppFlavor.id }),
+    ...(sameMachineEnvironments.length === 0 ? {} : { sameMachineEnvironments }),
     capabilities: {
       repositoryIdentity: true,
       connectionProbe: true,

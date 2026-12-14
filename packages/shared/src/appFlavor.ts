@@ -62,6 +62,16 @@ export function resolveAppFlavor(id: string | undefined): AppFlavor {
   return flavor;
 }
 
+/** What a server that names no flavor in its descriptor is. */
+export const OFFICIAL_APP_FLAVOR_ID = OFFICIAL_FLAVOR.id;
+
+/** The app's name for a flavor id, or the id itself for a flavor this build does not know. */
+export const appFlavorName = (id: string): string => APP_FLAVORS[id]?.baseName ?? id;
+
+/** The flavors that can be installed beside `flavor` on one machine. */
+export const otherAppFlavors = (flavor: AppFlavor): ReadonlyArray<AppFlavor> =>
+  Object.values(APP_FLAVORS).filter((other) => other.id !== flavor.id);
+
 declare const __T3CODE_APP_FLAVOR__: string | undefined;
 
 /** The flavor of this build. The bundler replaces the constant; a run from source is official. */

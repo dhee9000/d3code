@@ -23751,5 +23751,11 @@
   "ca58bb8b31038e0a": "controle gamepad atribuições mapear botão manter pressionar aprender",
   "f85aace158832b28": "fala voz ler em voz alta anunciar texto para fala tts velocidade",
   "ed2975620999325a": "voz do sistema voz do servidor texto para fala tts ElevenLabs Kokoro modelo local",
-  "66eb8e46913b633c": "Quadro"
+  "66eb8e46913b633c": "Quadro",
+  "e328824ac5246ebe": ["Executa no ", ["app"]],
+  "066fc6d3db129702": ["Nesta máquina: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Não vinculado",
+  "a483407528cdc650": ["Vinculado · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Vinculado · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " são executados nesta mesma máquina."]
 }

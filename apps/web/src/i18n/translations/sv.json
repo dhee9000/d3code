@@ -23581,5 +23581,11 @@
   "ca58bb8b31038e0a": "gamepad handkontroll bindningar mappa knapp håll ned tryck lär in",
   "f85aace158832b28": "tal röst läs upp uppläsning text till tal tts hastighet",
   "ed2975620999325a": "systemröst serverröst text till tal tts ElevenLabs Kokoro lokal modell",
-  "66eb8e46913b633c": "Tavla"
+  "66eb8e46913b633c": "Tavla",
+  "e328824ac5246ebe": ["Körs på ", ["app"]],
+  "066fc6d3db129702": ["På den här datorn: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Inte länkade",
+  "a483407528cdc650": ["Länkade · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Länkade · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " körs på den här enda datorn."]
 }

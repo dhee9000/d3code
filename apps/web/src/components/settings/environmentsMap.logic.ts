@@ -52,6 +52,24 @@ export interface FleetEnvironmentInput {
   readonly canWriteAccess: boolean;
   /** An address another machine can reach it at, so a link to it needs no typed address. */
   readonly hasLinkAddress: boolean;
+  /** The app flavor its server names: "t3" when it names none. Absent until its server is known. */
+  readonly flavor?: string;
+  /** Other servers its own server found installed on its machine. */
+  readonly sameMachine?: ReadonlyArray<FleetResident>;
+}
+
+/** One server on a machine. `flavor` is null where no server has said which app it is. */
+export interface FleetResident {
+  readonly environmentId: EnvironmentId;
+  readonly flavor: string | null;
+}
+
+/** Several servers on one physical machine, drawn as the card of the first of them listed. */
+export interface FleetSharedMachine {
+  /** The card's own environment first. */
+  readonly residents: ReadonlyArray<FleetResident>;
+  /** The links between them, which the card states instead of the map drawing them. */
+  readonly links: ReadonlyArray<FleetLinkEdge>;
 }
 
 /** A machine on the user's T3 Connect account that this client has not saved. */
@@ -99,6 +117,10 @@ export type FleetNode =
       readonly mintable: boolean;
       readonly canWriteAccess: boolean;
       readonly hasLinkAddress: boolean;
+      readonly flavor: string | null;
+      readonly sameMachine: ReadonlyArray<FleetResident>;
+      /** Set by `fleetMachineView` on the card that stands for every server on its machine. */
+      readonly shared?: FleetSharedMachine;
     }
   | {
       readonly id: string;
@@ -214,6 +236,8 @@ export function buildFleetGraph(input: {
         environment.hasLinkAddress,
       canWriteAccess: environment.canWriteAccess,
       hasLinkAddress: environment.hasLinkAddress,
+      flavor: environment.flavor ?? null,
+      sameMachine: environment.sameMachine ?? [],
     });
     for (const route of environment.routes) {
       const edgeId = `route:${id}:${route.id}`;
@@ -283,6 +307,69 @@ export function buildFleetGraph(input: {
 
 export const isLinkEdge = (edge: FleetEdge): edge is FleetLinkEdge => edge.kind === "link";
 export const isRouteEdge = (edge: FleetEdge): edge is FleetRouteEdge => edge.kind === "route";
+
+/**
+ * The graph as the map draws it. Servers a server found on its own machine share one card with
+ * it: the first of them listed, which takes the others' routes and links. A link between two of
+ * them is stated on the card, and of two links from one machine to the same place the first is
+ * drawn. A link keeps `sourceEnvironmentId`, the server that really holds it.
+ */
+export function fleetMachineView(graph: FleetGraph): FleetGraph {
+  const order = new Map(graph.nodes.map((node, index) => [node.id, index]));
+  const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
+  const hostOf = new Map<string, string>();
+  const host = (id: string): string => {
+    const next = hostOf.get(id);
+    return next === undefined ? id : host(next);
+  };
+  const flavors = new Map<string, string>();
+  for (const node of graph.nodes) {
+    if (node.kind !== "environment") continue;
+    if (node.flavor !== null) flavors.set(node.id, node.flavor);
+    for (const resident of node.sameMachine) {
+      const other = fleetEnvironmentNodeId(resident.environmentId);
+      if (!order.has(other)) continue;
+      if (resident.flavor !== null && !flavors.has(other)) flavors.set(other, resident.flavor);
+      const [mine, theirs] = [host(node.id), host(other)];
+      if (mine === theirs) continue;
+      // Only an environment has a card to share, and of two the one listed first keeps its own.
+      const keepsMine =
+        kinds.get(theirs) !== "environment" || order.get(mine)! < order.get(theirs)!;
+      hostOf.set(keepsMine ? theirs : mine, keepsMine ? mine : theirs);
+    }
+  }
+  if (hostOf.size === 0) return graph;
+  const shared = new Set([...hostOf.keys()].map((id) => host(id)));
+  const residents = new Map<string, FleetResident[]>();
+  for (const node of graph.nodes) {
+    const card = host(node.id);
+    if (node.kind === "client" || !shared.has(card)) continue;
+    pushTo(residents, card, {
+      environmentId: node.environmentId,
+      flavor: flavors.get(node.id) ?? null,
+    });
+  }
+  const within = new Map<string, FleetLinkEdge[]>();
+  const edges = new Map<string, FleetEdge>();
+  for (const edge of graph.edges) {
+    const [from, to] = [host(edge.from), host(edge.to)];
+    if (edge.kind === "route") edges.set(edge.id, { ...edge, from, to });
+    else if (from === to) pushTo(within, from, { ...edge, from, to });
+    else if (!edges.has(`link:${from}>${to}`)) {
+      edges.set(`link:${from}>${to}`, { ...edge, id: `link:${from}>${to}`, from, to });
+    }
+  }
+  return {
+    nodes: graph.nodes.flatMap((node) => {
+      if (host(node.id) !== node.id) return [];
+      const sharing = residents.get(node.id);
+      return node.kind === "environment" && sharing !== undefined
+        ? [{ ...node, shared: { residents: sharing, links: within.get(node.id) ?? [] } }]
+        : [node];
+    }),
+    edges: [...edges.values()],
+  };
+}
 
 /** Two machines linked to each other at the same access: two links the map draws as one line. */
 export interface FleetTwoWayLink {
@@ -656,9 +743,13 @@ export function fleetLinkOffer(
   if (source.linking !== "ready") {
     return { kind: "unavailable", reason: `source-${source.linking}` as const };
   }
+  // On a card several servers share, the line drawn may be another server's link.
   const own = graph.edges.find(
     (edge): edge is FleetLinkEdge =>
-      edge.kind === "link" && edge.from === source.id && edge.to === target.id,
+      edge.kind === "link" &&
+      edge.from === source.id &&
+      edge.to === target.id &&
+      edge.sourceEnvironmentId === source.environmentId,
   );
   const base = {
     kind: "link",
@@ -725,7 +816,10 @@ export const fleetStackPartial = (stack: FleetStack) =>
 /** Changes exactly when the layout would: membership, labels, routes, wiring and open stacks. */
 export function fleetShapeKey(graph: FleetGraph, stacks: ReadonlyArray<FleetStack>): string {
   return [
-    ...graph.nodes.map((node) => `${node.kind}\u0000${node.id}\u0000${node.label}`),
+    ...graph.nodes.map(
+      (node) =>
+        `${node.kind}\u0000${node.id}\u0000${node.label}\u0000${node.kind === "environment" && node.shared !== undefined}`,
+    ),
     ...graph.edges.map((edge) =>
       edge.kind === "link" ? `${edge.id}\u0000${edge.link.access}` : edge.id,
     ),
@@ -828,8 +922,11 @@ const PILL = { height: 18 };
 const FLEET_ROUTE_PITCH = 22;
 /** How far that column may reach into the gap above and below its card's place. */
 const PILL_OVERHANG = 9;
-/** `nameLine` is the most characters of a name the narrowest card sets on one line. */
-const CARD = { height: 56, twoLines: 68, nameLine: 13 };
+/**
+ * `nameLine` is the most characters of a name the narrowest card sets on one line. `shared` is
+ * the line a card adds to name the servers on its machine.
+ */
+const CARD = { height: 56, twoLines: 68, nameLine: 13, shared: 18 };
 /** Routes enter a card as one bundle: this far apart, and never wider than `spread`. */
 const ROUTE_ENTRY = { pitch: 4, spread: 10 };
 const OFFER = { height: 44 };
@@ -1262,9 +1359,8 @@ function layoutFleetGraphAt(
   const cardHeight = (host: FleetNode) =>
     host.kind === "connect"
       ? OFFER.height
-      : host.label.length > CARD.nameLine
-        ? CARD.twoLines
-        : CARD.height;
+      : (host.label.length > CARD.nameLine ? CARD.twoLines : CARD.height) +
+        (host.kind === "environment" && host.shared !== undefined ? CARD.shared : 0);
   const routeEntryPitch = (hostId: string) =>
     routesInto(hostId) < 2
       ? 0

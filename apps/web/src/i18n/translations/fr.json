@@ -23854,5 +23854,11 @@
   "ca58bb8b31038e0a": "manette gamepad affectations associer bouton maintien appui apprendre",
   "f85aace158832b28": "parole voix lecture à voix haute annoncer synthèse vocale tts débit",
   "ed2975620999325a": "voix du système voix du serveur synthèse vocale tts ElevenLabs Kokoro modèle local",
-  "66eb8e46913b633c": "Tableau"
+  "66eb8e46913b633c": "Tableau",
+  "e328824ac5246ebe": ["Fonctionne sur ", ["app"]],
+  "066fc6d3db129702": ["Sur cette machine : ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Non lié",
+  "a483407528cdc650": ["Lié · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Lié · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " fonctionnent sur cette même machine."]
 }

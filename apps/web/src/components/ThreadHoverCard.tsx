@@ -1,7 +1,12 @@
+import type { EnvironmentId } from "@t3tools/contracts";
+import { appFlavorName, OFFICIAL_APP_FLAVOR_ID } from "@t3tools/shared/appFlavor";
+import { useGT } from "gt-react";
 import type { ComponentProps, ReactNode } from "react";
+import { T3Wordmark } from "./T3Wordmark";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { TooltipPopup } from "./ui/tooltip";
 import { cn } from "~/lib/utils";
+import { useServerConfigs } from "~/state/entities";
 import { textDirection } from "~/textDirection";
 
 const HOVER_CARD_CLASS_NAME = "max-w-80 text-left whitespace-normal";
@@ -32,6 +37,22 @@ export function ThreadHoverCardTrigger({
       variant="glass"
       className={HOVER_CARD_CLASS_NAME}
     />
+  );
+}
+
+/** Which app the thread's server is. Nothing until that server has described itself. */
+export function ThreadHoverCardFlavor({ environmentId }: { environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const descriptor = useServerConfigs().get(environmentId)?.environment;
+  if (descriptor === undefined) return null;
+  const flavor = descriptor.flavor ?? OFFICIAL_APP_FLAVOR_ID;
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <T3Wordmark aria-hidden flavor={flavor} className="w-3 shrink-0 text-muted-foreground" />
+      <div className="min-w-0 truncate text-foreground/75">
+        {gt`Runs on ${{ app: appFlavorName(flavor) }}`}
+      </div>
+    </div>
   );
 }
 

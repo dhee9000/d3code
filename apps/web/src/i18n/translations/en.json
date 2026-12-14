@@ -23425,5 +23425,11 @@
   "ca58bb8b31038e0a": "gamepad bindings map button hold press learn",
   "f85aace158832b28": "speech voice read aloud announce text to speech tts rate",
   "ed2975620999325a": "system voice server voice text to speech tts ElevenLabs Kokoro local model",
-  "66eb8e46913b633c": "Board"
+  "66eb8e46913b633c": "Board",
+  "e328824ac5246ebe": ["Runs on ", ["app"]],
+  "066fc6d3db129702": ["On this machine: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Not linked",
+  "a483407528cdc650": ["Linked · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Linked · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " run on this one machine."]
 }

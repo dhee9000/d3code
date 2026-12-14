@@ -23815,5 +23815,11 @@
   "ca58bb8b31038e0a": "gamepad zuweisungen belegung taste halten drücken lernen",
   "f85aace158832b28": "sprache stimme vorlesen ansagen text to speech sprachausgabe tts tempo",
   "ed2975620999325a": "systemstimme serverstimme text to speech sprachausgabe tts ElevenLabs Kokoro lokales modell",
-  "66eb8e46913b633c": "Board"
+  "66eb8e46913b633c": "Board",
+  "e328824ac5246ebe": ["Läuft auf ", ["app"]],
+  "066fc6d3db129702": ["Auf diesem Rechner: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Nicht verknüpft",
+  "a483407528cdc650": ["Verknüpft · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Verknüpft · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " laufen auf diesem einen Rechner."]
 }
