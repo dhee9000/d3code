@@ -2,6 +2,7 @@ import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
 import {
   ORCHESTRATION_V2_WS_METHODS,
+  WS_METHODS,
   type EnvironmentId,
   type ThreadId,
   type OrchestrationV2ThreadLinkMetadata,
@@ -179,6 +180,13 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       promptSuggestion: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
         label: "environment-data:orchestration-v2:prompt-suggestion",
         tag: ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion,
+        idleTtlMs: 0,
+      }),
+      // The server spends a model call per refresh only while a reader is subscribed, so a
+      // hidden thread must drop its subscription at once.
+      statusSummary: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+        label: "environment-data:orchestration-v2:status-summary",
+        tag: WS_METHODS.serverSubscribeThreadStatusSummary,
         idleTtlMs: 0,
       }),
     },

@@ -202,6 +202,7 @@ import {
   shouldUseCompactComposerPrimaryActions,
   shouldUseCompactComposerFooter,
 } from "../composerFooterLayout";
+import { ControllerComposerGuide } from "../controller/ControllerComposerGuide";
 import {
   type ComposerCitationCommentRequest,
   type ComposerPromptEditorHandle,
@@ -497,6 +498,8 @@ export interface ChatComposerProps {
   onUsageLimitsCommand?: (() => void) | undefined;
   sideChatAvailable?: boolean;
   sideChatDisabledReason?: string | null;
+  /** The main window's own chat swaps its text box for the controller guide while a controller is in hand. */
+  controllerGuide?: boolean;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   onFreshSession?: (() => void) | undefined;
   environmentUnavailable: {
@@ -4754,11 +4757,40 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onPreviewFileIdChange={setPreviewFileId}
                   />
                 ) : null}
+                {props.controllerGuide ? (
+                  <ControllerComposerGuide
+                    draftText={activePendingProgress ? activePendingProgress.customAnswer : prompt}
+                    voiceMeterKey={dictationCoversDraft ? dictationOwnerKey : null}
+                    voice={
+                      speechInput.state.phase === "preparing" ||
+                      speechInput.state.phase === "recording"
+                        ? "listening"
+                        : speechInput.state.phase === "transcribing" ||
+                            speechInput.state.phase === "post-processing"
+                          ? "transcribing"
+                          : "idle"
+                    }
+                    hasDraft={hasMessageToSend}
+                    running={canInterrupt}
+                    pending={
+                      activePendingApproval !== null
+                        ? "approval"
+                        : activePendingUserInput !== null
+                          ? "question"
+                          : null
+                    }
+                    dismissible={activePendingUserInput?.dismissible === true}
+                    serverThread={routeKind === "server" && activeThread != null}
+                  />
+                ) : null}
                 {dictationCoversDraft ? (
                   <div
                     data-chat-composer-dictation-level="true"
                     // Reaches past the editor's inset to the footer's, so the row lines up with attach and send.
-                    className="pointer-events-none absolute inset-y-0 -inset-x-1 z-10 flex items-center sm:-inset-x-2"
+                    className={cn(
+                      "pointer-events-none absolute inset-y-0 -inset-x-1 z-10 flex items-center sm:-inset-x-2",
+                      props.controllerGuide && "in-data-[input-device=controller]:hidden",
+                    )}
                   >
                     <ComposerDictationLevel
                       ownerKey={dictationOwnerKey}
@@ -4768,7 +4800,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 ) : null}
                 {/* The draft keeps its place and height under the level row; only its text hides.
                     Opacity, not visibility: a hidden editor hands a thread switch's focus to Attach. */}
-                <div className={cn(dictationCoversDraft && "opacity-0")}>
+                <div
+                  className={cn(
+                    dictationCoversDraft && "opacity-0",
+                    // Collapsed, not unmounted or display-none: the editor keeps its focus under the
+                    // controller guide, so the first key typed lands in the draft.
+                    props.controllerGuide &&
+                      "in-data-[input-device=controller]:absolute in-data-[input-device=controller]:h-0 in-data-[input-device=controller]:overflow-hidden in-data-[input-device=controller]:opacity-0",
+                  )}
+                >
                   <ComposerContextActionsContext value={composerContextActions}>
                     <ComposerPromptEditor
                       draftKey={composerDraftTargetKey}

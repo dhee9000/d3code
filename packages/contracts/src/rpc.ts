@@ -644,6 +644,7 @@ export const WS_METHODS = {
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
   serverThreadStatusSummary: "server.threadStatusSummary",
+  serverSubscribeThreadStatusSummary: "server.subscribeThreadStatusSummary",
   botsList: "bots.list",
   botsSave: "bots.save",
   botsDelete: "bots.delete",
@@ -857,6 +858,16 @@ const WsServerThreadStatusSummaryRpc = Rpc.make(WS_METHODS.serverThreadStatusSum
     EnvironmentAuthorizationError,
   ]),
 });
+
+const WsServerSubscribeThreadStatusSummaryRpc = Rpc.make(
+  WS_METHODS.serverSubscribeThreadStatusSummary,
+  {
+    payload: ThreadStatusSummaryInput,
+    success: ThreadStatusSummaryResult,
+    error: Schema.Union([ThreadStatusSummaryError, EnvironmentAuthorizationError]),
+    stream: true,
+  },
+);
 
 const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
   payload: Schema.Struct({}),
@@ -2779,6 +2790,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
   WsServerThreadStatusSummaryRpc,
+  WsServerSubscribeThreadStatusSummaryRpc,
   WsBotsListRpc,
   WsBotsSaveRpc,
   WsBotsDeleteRpc,
