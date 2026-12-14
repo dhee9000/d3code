@@ -131,13 +131,36 @@ A display of a new shape needs a builder beside `core/ui/ui_tall.c`, `ui_wide.c`
 
 ## Fonts
 
-The screens draw with their own Montserrat Medium (`core/ui/fonts/`, 4 bpp, no kerning) instead of LVGL's ASCII-only one. It covers Basic Latin, Latin-1 and Latin Extended-A, which is Western and Central European, plus typographic dashes, quotes, the ellipsis, bullet, euro and arrows. A run of anything else (another script, emoji) is drawn as a single `·`, never as boxes.
+The screens draw with Atkinson Hyperlegible Next (`core/ui/fonts/`, 4 bpp, no kerning), a face drawn to stay legible small: Medium for running text and SemiBold for titles, so a title stands out by weight at the same size. It covers Basic Latin, Latin-1 and Latin Extended-A, which is Western and Central European, plus typographic dashes, quotes, the ellipsis, bullet, euro and arrows; Montserrat lends the few letters the face lacks. A run of anything else (another script, emoji) is drawn as a single `·`, never as boxes.
 
-`firmware/tools/gen-fonts.sh` regenerates the files with a pinned `lv_font_conv`; edit the ranges there. It takes the bit depth and `--kerning` as arguments.
+Every size also carries the marks the screens use in place of words, from Phosphor: connection, how many threads need you, quiet, battery, one per thread phase, and back. `core/ui/ui_fonts.h` names them (`UI_ICON_*`). A mark stands alone only where colour and place already say what it is, as in the status line; the detail screen pairs each phase mark with its word, and being offline is always spelled out.
 
-The four sizes cost 15, 19, 23 and 33 KB of flash (12, 14, 16 and 20 px). `tall` and `wide` use 12, 14 and 16; `round` uses 16 and 20 from 400 px across, else 12 and 14. Leave a size out with `-DGADGET_FONT_20=0` when compiling the screens, or `-DGADGET_FONT_OMIT="20"` in this CMake build; text of that size falls back to the nearest one built, and 14 is always built. Point `LV_FONT_DEFAULT` at `gadget_font_14` as `ports/host/lv_conf.h` does and none of LVGL's fonts is linked.
+`firmware/tools/gen-fonts.sh` regenerates the files with a pinned `lv_font_conv` from downloads pinned by commit and checksum; edit the ranges and the mark list there. It takes the bit depth and `--kerning` as arguments.
+
+The text sizes cost 14, 17, 22 and 31 KB of flash (12, 14, 16 and 20 px) and the title sizes 18, 22 and 37 KB (14, 16 and 22 px). `tall` and `wide` use 12, 14, 14b and 16b (71 KB); `round` uses 16, 20 and 22b from 400 px across, else 12, 14 and 14b. Leave one out with `-DGADGET_FONT_20=0` when compiling the screens, or `-DGADGET_FONT_OMIT="16;20;22B"` in this CMake build; text of that size falls back to the nearest one built, and 14 is always built. Point `LV_FONT_DEFAULT` at `gadget_font_14` as `ports/host/lv_conf.h` does and none of LVGL's fonts is linked.
 
 A board with flash to spare can add one more font for other scripts with `-DGADGET_FONT_FALLBACK=<lv_font_t name>`: every size looks there for the glyphs it lacks. None ships. For scale, about 3,000 common CJK characters at 16 px take roughly 400 KB at 4 bpp or 200 KB at 2 bpp.
+
+## The idle face
+
+After 20 seconds without input on the thread list, when it is online and nothing needs the owner, the screen becomes a clock with a pond around it: one mote per thread, in its phase colour. Running threads swim, finished ones sink to the floor and sleep, and a thread that says something new makes its mote dart. A thread that starts to need the owner, a failure nobody has looked at, or a lost link brings the thread list straight back, and nothing can be answered from the idle face.
+
+| Input                         | On the idle face                                         |
+| ----------------------------- | -------------------------------------------------------- |
+| Up, Down (or a dial)          | Stir the water one way or the other                      |
+| Down with no Up (one button)  | A drop: a ring, and everything near it scatters          |
+| Left, Right                   | A gust                                                   |
+| Talk                          | A drop                                                   |
+| A finger kept down            | The swimmers come to it, and scatter when it lifts       |
+| OK, Back, a tap on the screen | Back to the threads (the face says so after any playing) |
+
+`core/src/idle.c` is the pond: integer maths, no allocation, 25 steps a second, the same motion for the same seed and calls, and no knowledge of how it is drawn (`core/tests/test_idle.c`). `core/ui/ui_idle.c` paints it from one object that repaints only the patches where something changed, so a frame costs a few small rectangles, not the screen. Nothing steps while the display sleeps. The numerals move a few pixels every 15 seconds so they never mark an AMOLED panel.
+
+The time is the server's: `welcome` carries Unix seconds and the server's offset from UTC, and the gadget counts on from there. With a server that sends no offset the face has no clock. It is shown as a 12-hour time.
+
+The numerals are Fraunces 144pt Soft Black (`core/ui/fonts/gadget_clock_<size>.c`, digits and colon only, from `firmware/tools/gen-clock-font.sh`): 9 KB of flash at 64 px for a 240 px round panel, 15 KB at 84 px for the 172x320 panel either way up, and 36 KB at 132 px for 466 px round. A build for one board links only its own size.
+
+In the simulator, `--demo --script "wait:1500,demo:calm,idle"` goes straight there (`demo:calm` answers what the demo threads are waiting on), `demo:finish`, `demo:busy`, `demo:new` and `demo:leave` move it, and `frames:PREFIX:COUNT:MS` saves a run of screenshots to look at motion.
 
 ## Known limits
 

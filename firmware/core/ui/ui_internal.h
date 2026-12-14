@@ -28,14 +28,20 @@ extern const gadget_ui_layout_t gadget_ui_tall;
 extern const gadget_ui_layout_t gadget_ui_round;
 extern const gadget_ui_layout_t gadget_ui_wide;
 
+/* Draws the idle face while the app is showing it. False when it is not, and the screens are due. */
+bool ui_idle_render(gadget_ui_t *ui);
+
 bool ui_online(const gadget_ui_t *ui);
 /* Grey when the board is only the last one known. */
 lv_color_t ui_phase_color(const gadget_ui_t *ui, const gadget_row_t *row);
 const char *ui_phase_label(uint8_t phase);
+const char *ui_phase_icon(uint8_t phase);
+/* A lone mark while online; a mark and a word, in the warning colour, while not. */
 const char *ui_conn_label(const gadget_ui_t *ui);
 lv_color_t ui_conn_color(const gadget_ui_t *ui);
-/* Waiting count, quiet mark and battery, as much of it as applies. */
-void ui_status_right(const gadget_ui_t *ui, char *out, size_t cap);
+/* How many threads need the owner, the quiet mark and the battery, as many as apply, side by
+   side in a box as big as they are. The caller places it. */
+lv_obj_t *ui_status_marks(const gadget_ui_t *ui, lv_obj_t *parent, const lv_font_t *font);
 /* The footer of the detail screen: a note if one is up, else what the controls do. */
 lv_color_t ui_footer(gadget_ui_t *ui, char *out, size_t cap);
 /* True when the footer should be the touch buttons instead of text. */

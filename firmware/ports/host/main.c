@@ -39,6 +39,10 @@ static struct {
   uint64_t wait_until_ms;
   int held_key;
   bool touching;
+  /* A run of screenshots still being taken: PREFIX-00.bmp, PREFIX-01.bmp and so on. */
+  char frames[200];
+  int frames_left, frames_taken;
+  uint64_t frames_every_ms;
 } script = {.held_key = -1};
 
 static void usage(void) {
@@ -49,8 +53,10 @@ static void usage(void) {
           "           [--script STEPS] [--screenshot OUT.bmp] [--exit-after MS]\n"
           "\n"
           "Script steps, comma separated: up down left right ok back talk approve decline stop\n"
-          "(a tap), hold:KEY, touch:X:Y, touchhold:X:Y, wait:MS, shot:FILE.bmp,\n"
-          "power:battery|usb, and with --demo demo:drop|restore|revoke|version.\n"
+          "(a tap), hold:KEY, touch:X:Y, touchhold:X:Y, drag:X:Y:X2:Y2 (a finger kept\n"
+          "down for a second), wait:MS, shot:FILE.bmp, frames:PREFIX:COUNT:MS (COUNT shots\n"
+          "MS apart), idle (the idle face now), power:battery|usb, and with --demo\n"
+          "demo:drop|restore|revoke|version|calm|finish|fail|busy|new|leave.\n"
           "Window keys: arrows, Enter ok (hold works), Backspace/Esc back, Space talk,\n"
           "A approve, D decline, S stop.\n");
 }
@@ -73,6 +79,16 @@ static void script_press(int key, uint64_t now, uint64_t hold_ms) {
 /* Runs script steps until one has to wait. False once the script is finished. */
 static bool script_step(uint64_t now) {
   if (now < script.wait_until_ms) return true;
+  if (script.frames_left > 0) {
+    char path[240];
+    snprintf(path, sizeof(path), "%s-%02d.bmp", script.frames, script.frames_taken++);
+    gadget_ui_render(&ui);
+    lv_timer_handler();
+    if (!screen_save_bmp(path)) fprintf(stderr, "cannot write %s\n", path);
+    script.frames_left--;
+    script.wait_until_ms = now + script.frames_every_ms;
+    return true;
+  }
   if (script.touching) {
     screen_touch(0, 0, false);
     script.touching = false;
@@ -105,6 +121,35 @@ static bool script_step(uint64_t now) {
       screen_touch(x, y, true);
       script.touching = true;
       script.wait_until_ms = now + (hold ? GADGET_HOLD_MS + 150 : TOUCH_TAP_MS);
+    } else if (strncmp(step, "drag:", 5) == 0) {
+      int x = 0, y = 0, x2 = 0, y2 = 0;
+      if (sscanf(step, "drag:%d:%d:%d:%d", &x, &y, &x2, &y2) != 4) {
+        fprintf(stderr, "unknown script step: %s\n", step);
+        continue;
+      }
+      screen_touch(x, y, true);
+      screen_touch(x2, y2, true);
+      script.touching = true;
+      script.wait_until_ms = now + 1000;
+    } else if (strncmp(step, "frames:", 7) == 0) {
+      int count = 0, every = 0;
+      const char *rest = strrchr(step, ':');
+      const char *middle = rest;
+      while (middle > step + 7 && middle[-1] != ':') middle--;
+      if (rest == NULL || middle <= step + 7 || sscanf(middle, "%d:%d", &count, &every) != 2) {
+        fprintf(stderr, "unknown script step: %s\n", step);
+        continue;
+      }
+      /* A second run with the same prefix carries on numbering where the first stopped. */
+      char prefix[sizeof(script.frames)];
+      snprintf(prefix, sizeof(prefix), "%.*s", (int)(middle - 1 - (step + 7)), step + 7);
+      if (strcmp(prefix, script.frames) != 0) script.frames_taken = 0;
+      strcpy(script.frames, prefix);
+      script.frames_left = count;
+      script.frames_every_ms = (uint64_t)every;
+    } else if (strcmp(step, "idle") == 0) {
+      if (!gadget_app_show_idle(&app)) fprintf(stderr, "idle: something needs the owner\n");
+      continue;
     } else if (strncmp(step, "wait:", 5) == 0) {
       script.wait_until_ms = now + strtoull(step + 5, NULL, 10);
     } else if (strncmp(step, "shot:", 5) == 0) {

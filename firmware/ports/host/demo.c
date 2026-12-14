@@ -211,6 +211,17 @@ static int demo_post(void *ctx, const char *url, const char *path, const char *b
   return 200;
 }
 
+static void send_row(const char *id, const char *title, const char *project, const char *phase,
+                     const char *line) {
+  static int64_t at = 1797175200;
+  char text[FRAME_SIZE];
+  int length = snprintf(text, sizeof(text),
+                        "{\"t\":\"thread\",\"row\":{\"id\":\"%s\",\"title\":\"%s\","
+                        "\"project\":\"%s\",\"phase\":\"%s\",\"line\":\"%s\",\"at\":%lld}}",
+                        id, title, project, phase, line, (long long)at++);
+  if (length > 0 && length < (int)sizeof(text)) enqueue(text, (size_t)length, 0);
+}
+
 bool demo_command(const char *verb) {
   if (strcmp(verb, "drop") == 0) {
     demo.down = true;
@@ -222,6 +233,28 @@ bool demo_command(const char *verb) {
     enqueue_fixtures("bye");
   } else if (strcmp(verb, "version") == 0) {
     reply("{\"t\":\"bye\",\"reason\":\"version\",\"v\":%s%s}", "2", "");
+  } else if (strcmp(verb, "calm") == 0) {
+    /* Everything waiting is answered and the failure is cleared away, so the idle face can show. */
+    send_row("mcp:019d9fbb-44e3-4342-acbe-5f8323ffdd43", "Fix the flaky login test", "t3code",
+             "working", "Running the login suite twenty times to catch the flake.");
+    send_row("thread-2", "Pick a schema style", "Scratch", "done", "Went with strict schemas.");
+    send_row("demo-release", "Ship the release notes", "website", "working",
+             "Pushing the branch and opening the release page.");
+    reply("{\"t\":\"gone\",\"id\":\"%s\"%s}", "demo-billing", "");
+  } else if (strcmp(verb, "finish") == 0) {
+    send_row("demo-changelog", "Write the changelog", "docs", "done", "The changelog is written.");
+  } else if (strcmp(verb, "fail") == 0) {
+    send_row("demo-deps", "Bump dependencies and fix what breaks", "infra", "failed", "");
+  } else if (strcmp(verb, "busy") == 0) {
+    static int turn;
+    send_row("demo-release", "Ship the release notes", "website", "working",
+             ++turn % 2 != 0 ? "Waiting for the checks on the release branch."
+                             : "Checks passed; tagging the release.");
+  } else if (strcmp(verb, "new") == 0) {
+    send_row("demo-new", "Profile the slow startup", "t3code", "working",
+             "Taking a trace of the first three seconds.");
+  } else if (strcmp(verb, "leave") == 0) {
+    reply("{\"t\":\"gone\",\"id\":\"%s\"%s}", "demo-deps", "");
   } else {
     return false;
   }

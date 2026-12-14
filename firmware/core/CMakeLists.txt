@@ -1,6 +1,7 @@
 add_library(gadget_core STATIC
   src/app.c
   src/behaviors.c
+  src/idle.c
   src/input.c
   src/model.c
   src/protocol.c
@@ -20,8 +21,15 @@ function(gadget_add_ui)
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_tall.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_round.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_wide.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/ui_idle.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_clock_64.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_clock_84.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_clock_132.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_12.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_14.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_14b.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_16b.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_22b.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_16.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ui/fonts/gadget_font_20.c
   )

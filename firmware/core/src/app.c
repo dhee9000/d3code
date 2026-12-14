@@ -48,6 +48,19 @@ static void ignore_held_keys(gadget_app_t *app) {
   }
 }
 
+static uint32_t hash_text(const char *text) {
+  uint32_t hash = 2166136261u;
+  for (; *text != '\0'; text++) hash = (hash ^ (uint8_t)*text) * 16777619u;
+  return hash;
+}
+
+int32_t gadget_app_time_of_day(const gadget_app_t *app) {
+  if (!app->has_time) return -1;
+  int64_t seconds =
+      app->time_unix + app->time_offset_s + (int64_t)((now_of(app) - app->time_ms) / 1000);
+  return (int32_t)(((seconds % 86400) + 86400) % 86400);
+}
+
 static void show_board(gadget_app_t *app) {
   app->view = GADGET_VIEW_BOARD;
   ignore_held_keys(app);
@@ -172,6 +185,11 @@ static void on_frame(gadget_app_t *app, size_t length, uint64_t now) {
     app->model.can_stop = message.u.welcome.stop;
     app->model.can_send = message.u.welcome.send;
     gadget_utf8_copy(app->model.name, sizeof(app->model.name), message.u.welcome.name);
+    /* Without the offset the hour would be a guess, so there is no clock at all. */
+    app->has_time = message.u.welcome.has_offset;
+    app->time_unix = message.u.welcome.time;
+    app->time_offset_s = message.u.welcome.offset * 60;
+    app->time_ms = now;
     gadget_model_welcome(&app->model, now);
     sync_conn(app);
     return;
@@ -418,6 +436,142 @@ static void detail_input(gadget_app_t *app, gadget_row_t *row, gadget_input_t in
   }
 }
 
+#if GADGET_HAS_DISPLAY
+/* A failure nobody has looked at needs the owner as much as a question does. */
+static bool needs_owner(gadget_model_t *model) {
+  if (gadget_model_attention_count(model) > 0) return true;
+  for (int i = 0; i < gadget_model_count(model); i++) {
+    const gadget_row_t *row = gadget_model_at(model, i);
+    if (row->phase == GADGET_PHASE_FAILED && !row->seen && !row->stale) return true;
+  }
+  return false;
+}
+
+static bool may_idle(gadget_app_t *app) {
+  return app->hal.board->layout != GADGET_LAYOUT_NONE && app->hal.display != NULL &&
+         app->model.conn == GADGET_CONN_ONLINE && app->note_kind == GADGET_NOTE_NONE &&
+         !needs_owner(&app->model);
+}
+
+static void idle_threads(gadget_app_t *app) {
+  for (int slot = 0; slot < GADGET_CFG_ROWS && slot < GADGET_IDLE_MOTES; slot++) {
+    const gadget_row_t *row = &app->model.rows[slot];
+    gadget_idle_thread(&app->idle, slot, row->used, row->phase, hash_text(row->id),
+                       hash_text(row->line) ^ (uint32_t)row->at);
+  }
+}
+
+bool gadget_app_show_idle(gadget_app_t *app) {
+  const gadget_board_t *board = app->hal.board;
+  uint64_t now = now_of(app);
+  if (!may_idle(app)) return false;
+  if (app->view == GADGET_VIEW_IDLE) return true;
+  /* The clock and the dice together, so no two visits begin alike. */
+  gadget_idle_init(&app->idle, board->width, board->height, board->round,
+                   app->hal.clock->random(app->hal.clock->ctx) ^ (uint32_t)app->time_unix ^
+                       (uint32_t)now);
+  app->idle_minute = -1;
+  app->idle_hint_until_ms = 0;
+  app->view = GADGET_VIEW_IDLE;
+  ignore_held_keys(app);
+  app->model.revision++;
+  idle_threads(app);
+  return true;
+}
+
+static void idle_tick(gadget_app_t *app, uint64_t now) {
+  if (app->view != GADGET_VIEW_IDLE) {
+    if (app->view == GADGET_VIEW_BOARD && now - app->last_activity_ms >= GADGET_IDLE_AFTER_MS) {
+      gadget_app_show_idle(app);
+    }
+    return;
+  }
+  if (!may_idle(app)) {
+    show_board(app);
+    return;
+  }
+  idle_threads(app);
+  int32_t seconds = gadget_app_time_of_day(app);
+  int16_t minute = (int16_t)(seconds < 0 ? -1 : seconds / 60);
+  if (minute != app->idle_minute) {
+    /* The minute turning over is felt across the whole pond. Nights are slower. */
+    if (app->idle_minute >= 0) {
+      gadget_idle_pulse(&app->idle, app->idle.box_x, app->idle.box_y,
+                        (app->idle.width > app->idle.height ? app->idle.width : app->idle.height) /
+                            2);
+    }
+    app->idle_minute = minute;
+    gadget_idle_set_calm(&app->idle, minute >= 0 && (minute < 6 * 60 || minute >= 22 * 60) ? 150 : 255);
+  }
+  gadget_idle_advance(&app->idle, now, app->screen_power != GADGET_SCREEN_OFF);
+}
+
+/* Most inputs play with the pond; the ones that open or answer things lead back to the threads. */
+static void idle_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge, bool tap,
+                       uint64_t now) {
+  bool press = edge == GADGET_EDGE_PRESS;
+  bool played = press;
+  switch (input) {
+    case GADGET_IN_UP:
+      if (press) gadget_idle_stir(&app->idle, -1);
+      break;
+    case GADGET_IN_DOWN:
+      /* With one way to turn there is nothing to stir with, so a tap is a drop in the water. */
+      if (press && gadget_board_has_input(app->hal.board, GADGET_IN_UP)) {
+        gadget_idle_stir(&app->idle, 1);
+      } else if (press) {
+        gadget_idle_drop(&app->idle);
+      }
+      break;
+    case GADGET_IN_LEFT:
+    case GADGET_IN_RIGHT:
+      if (press) gadget_idle_gust(&app->idle, input == GADGET_IN_LEFT ? -1 : 1);
+      break;
+    case GADGET_IN_TALK:
+      if (press) gadget_idle_drop(&app->idle);
+      break;
+    case GADGET_IN_OK:
+    case GADGET_IN_BACK:
+      played = false;
+      if (tap) show_board(app);
+      break;
+    case GADGET_IN_APPROVE:
+    case GADGET_IN_DECLINE:
+    case GADGET_IN_STOP:
+      played = false;
+      if (press) show_board(app);
+      break;
+    default: played = false; break;
+  }
+  if (played) app->idle_hint_until_ms = now + GADGET_IDLE_HINT_MS;
+}
+
+void gadget_app_idle_hint(gadget_app_t *app, char *out, size_t cap) {
+  const gadget_board_t *board = app->hal.board;
+  const char *leave = NULL;
+  if (cap == 0) return;
+  out[0] = '\0';
+  if (app->view != GADGET_VIEW_IDLE || now_of(app) >= app->idle_hint_until_ms) return;
+  for (int i = 0; i < board->control_count && leave == NULL; i++) {
+    uint8_t input = board->controls[i].input;
+    if (input == GADGET_IN_OK || input == GADGET_IN_BACK) leave = board->controls[i].label;
+  }
+  if (leave == NULL) leave = board->touch ? "Tap" : "OK";
+  append(out, cap, leave);
+  append(out, cap, ": threads");
+}
+#else
+bool gadget_app_show_idle(gadget_app_t *app) {
+  (void)app;
+  return false;
+}
+
+void gadget_app_idle_hint(gadget_app_t *app, char *out, size_t cap) {
+  (void)app;
+  if (cap > 0) out[0] = '\0';
+}
+#endif
+
 static void on_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge, uint64_t now) {
   bool tap = false;
   app->last_activity_ms = now;
@@ -443,6 +597,10 @@ static void on_input(gadget_app_t *app, gadget_input_t input, gadget_edge_t edge
     detail_input(app, row, input, edge, tap, now);
   } else if (app->view == GADGET_VIEW_BOARD) {
     board_input(app, input, edge, tap, now);
+#if GADGET_HAS_DISPLAY
+  } else if (app->view == GADGET_VIEW_IDLE) {
+    idle_input(app, input, edge, tap, now);
+#endif
   }
 }
 
@@ -586,6 +744,9 @@ void gadget_app_tick(gadget_app_t *app) {
     app->screen_off = false;
   }
   power_tick(app, now);
+#if GADGET_HAS_DISPLAY
+  idle_tick(app, now);
+#endif
   report_status(app, now);
 }
 

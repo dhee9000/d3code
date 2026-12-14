@@ -220,6 +220,10 @@ export const layer = Layer.effect(
     let boardLoaded = false;
 
     const nowMs = Effect.map(DateTime.now, DateTime.toEpochMillis);
+    // The server runs on its owner's machine, so its zone is the one a gadget's clock should show.
+    const localOffsetMinutes = Effect.map(DateTime.now, (now) =>
+      Math.round(DateTime.zonedOffset(DateTime.setZone(now, DateTime.zoneMakeLocal())) / 60_000),
+    );
     const newCommandId = Effect.map(random.uuidV4(), (uuid) => CommandId.make(`gadget:${uuid}`));
 
     const notify = Effect.suspend(() =>
@@ -511,6 +515,7 @@ export const layer = Layer.effect(
           v: GADGET_PROTOCOL_VERSION,
           name: gadget.name,
           time: Math.floor((yield* nowMs) / 1000),
+          offset: yield* localOffsetMinutes,
           can: gadget.permissions,
         });
         yield* Effect.suspend(() => (boardLoaded ? Effect.void : loadBoard())).pipe(

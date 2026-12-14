@@ -329,7 +329,7 @@ static void test_reconnect(void) {
   CHECK(app.model.conn == GADGET_CONN_ONLINE && app.attempt == 0);
   CHECK(gadget_model_count(&app.model) == 2);
   run(GADGET_SYNC_WINDOW_MS);
-  CHECK(gadget_model_count(&app.model) == 1 && app.view == GADGET_VIEW_BOARD);
+  CHECK(gadget_model_count(&app.model) == 1 && app.view != GADGET_VIEW_DETAIL);
 
   /* Pings keep it up; 45 s of nothing drops it. */
   for (int i = 0; i < 5; i++) {
@@ -504,6 +504,83 @@ static void test_controls(void) {
   CHECK_STR(seen, "DDU");
 }
 
+/* Time passing on a live link: the server pings often enough that it is never taken for dead. */
+static void linger(uint64_t ms) {
+  for (uint64_t end = fake.now + ms; fake.now < end;) {
+    fake_event(GADGET_LINK_FRAME, "{\"t\":\"ping\"}");
+    run(end - fake.now < 10000 ? end - fake.now : 10000);
+  }
+}
+
+static void test_idle_face(void) {
+  char hint[32];
+  go_online();
+  fake.external = true;
+  /* Something is waiting for the owner, so the threads stay up however long nobody touches it. */
+  linger(3 * GADGET_IDLE_AFTER_MS);
+  CHECK(app.view == GADGET_VIEW_BOARD);
+  CHECK(gadget_app_time_of_day(&app) == -1);
+
+  fake_event(GADGET_LINK_FRAME,
+             "{\"t\":\"welcome\",\"v\":1,\"name\":\"Desk\",\"time\":1797175052,\"offset\":-360,"
+             "\"can\":{\"respond\":true,\"stop\":true,\"send\":false}}");
+  fake_event(GADGET_LINK_FRAME, ROW("asked", "working", "", "6"));
+  fake_event(GADGET_LINK_FRAME, WORKER);
+  run(0);
+  CHECK(gadget_app_time_of_day(&app) == 9 * 3600 + 17 * 60 + 32);
+  linger(60000);
+  CHECK(gadget_app_time_of_day(&app) == 9 * 3600 + 18 * 60 + 32);
+  CHECK(app.view == GADGET_VIEW_IDLE && app.idle.tick > 0);
+  CHECK(app.idle.motes[0].state != GADGET_MOTE_ABSENT);
+
+  /* Playing with it keeps it up and says how to get back; nothing is ever sent from here. */
+  fake.sent_count = 0;
+  tap(GADGET_IN_DOWN);
+  gadget_app_idle_hint(&app, hint, sizeof(hint));
+  CHECK(app.view == GADGET_VIEW_IDLE);
+  CHECK_STR(hint, "OK: threads");
+  hold(GADGET_IN_OK);
+  CHECK(app.view == GADGET_VIEW_IDLE && fake.sent_count == 0);
+  tap(GADGET_IN_OK);
+  CHECK(app.view == GADGET_VIEW_BOARD);
+  tap(GADGET_IN_OK);
+  CHECK(app.view == GADGET_VIEW_DETAIL);
+  tap(GADGET_IN_BACK);
+
+  /* A thread that starts to need the owner takes the screen back at once. */
+  linger(GADGET_IDLE_AFTER_MS + 100);
+  CHECK(app.view == GADGET_VIEW_IDLE);
+  fake_event(GADGET_LINK_FRAME, ASKED("req-20"));
+  run(0);
+  CHECK(app.view == GADGET_VIEW_BOARD);
+  fake_event(GADGET_LINK_FRAME, ROW("asked", "failed", "", "7"));
+  linger(3 * GADGET_IDLE_AFTER_MS);
+  CHECK(app.view == GADGET_VIEW_BOARD);
+  /* Once the failure has been looked at, it may rest. */
+  tap(GADGET_IN_DOWN);
+  tap(GADGET_IN_UP);
+  linger(GADGET_IDLE_AFTER_MS + 100);
+  CHECK(app.view == GADGET_VIEW_IDLE);
+
+  /* On battery the screen goes dark, and the pond stops with it. */
+  fake.external = false;
+  linger(GADGET_BATTERY_SCREEN_OFF_MS + 100);
+  CHECK(fake.asleep && app.view == GADGET_VIEW_IDLE);
+  uint32_t steps = app.idle.tick;
+  run(5000);
+  CHECK(app.idle.tick == steps);
+  fake.external = true;
+
+  /* Offline is never dressed up as all being well. */
+  tap(GADGET_IN_DOWN);
+  CHECK(app.view == GADGET_VIEW_IDLE);
+  fake_event(GADGET_LINK_CLOSED, NULL);
+  run(0);
+  CHECK(app.view == GADGET_VIEW_BOARD);
+  run(GADGET_IDLE_AFTER_MS + 100);
+  CHECK(app.view == GADGET_VIEW_BOARD);
+}
+
 int main(void) {
   test_backoff();
   test_pairing();
@@ -515,6 +592,7 @@ int main(void) {
   test_screen_power();
   test_quiet_toggle();
   test_controls();
+  test_idle_face();
   printf("core state: %zu bytes (model %zu) at %d rows\n", sizeof(gadget_app_t),
          sizeof(gadget_model_t), GADGET_CFG_ROWS);
   CHECK(sizeof(gadget_app_t) < 28 * 1024 || GADGET_CFG_ROWS > 16);

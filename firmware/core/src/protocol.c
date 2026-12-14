@@ -254,7 +254,11 @@ bool gadget_decode_server(char *frame, size_t len, gadget_server_msg_t *out) {
   }
   if (token_is(&doc, type, GADGET_SERVER_WELCOME)) {
     int can = find_key(&doc, 0, "can");
+    int offset = find_key(&doc, 0, "offset");
     out->type = GADGET_MSG_WELCOME;
+    out->u.welcome.has_offset = offset >= 0;
+    out->u.welcome.offset = 0;
+    if (offset >= 0 && !take_int32(&doc, offset, &out->u.welcome.offset)) return false;
     if (!take_int32(&doc, find_key(&doc, 0, "v"), &out->u.welcome.v)) return false;
     if (!take_int(&doc, find_key(&doc, 0, "time"), &out->u.welcome.time)) return false;
     if (!take_bool(&doc, find_key(&doc, can, "respond"), &out->u.welcome.respond)) return false;

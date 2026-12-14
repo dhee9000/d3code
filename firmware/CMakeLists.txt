@@ -12,7 +12,7 @@ option(GADGET_BUILD_TESTS "Build the core unit tests" ON)
 option(GADGET_WERROR "Treat warnings in the core and the screens as errors" OFF)
 option(GADGET_BUILD_HOST "Build the desktop simulator (fetches LVGL, needs SDL2)" ON)
 
-set(GADGET_FONT_OMIT "" CACHE STRING "Font sizes to leave out of the screens: any of 12;16;20")
+set(GADGET_FONT_OMIT "" CACHE STRING "Font sizes to leave out of the screens: any of 12;16;20;14B;16B;22B")
 set(GADGET_FONT_FALLBACK "" CACHE STRING "An lv_font_t the port links for scripts the fonts lack")
 
 add_subdirectory(core)

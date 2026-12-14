@@ -1,25 +1,28 @@
 #include "ui_internal.h"
 
-#define STATUS_H 22
-#define ROW_H 57
-#define ROW_GAP 2
-#define BAR_W 5
+#define STATUS_H 24
+#define ROW_H 56
+#define ROW_GAP 3
+#define ROW_INSET 3
+#define BAR_W 4
+#define BAR_INSET 6
+#define TEXT_X (BAR_W + 9)
 #define BUTTON_H 34
 #define BUTTON_GAP 6
 
-static const lv_font_t *const font_title = UI_FONT_14;
+static const lv_font_t *const font_title = UI_FONT_14B;
+static const lv_font_t *const font_text = UI_FONT_14;
 static const lv_font_t *const font_small = UI_FONT_12;
-static const lv_font_t *const font_heading = UI_FONT_16;
+/* The marks of the status line are drawn a size up, where their shapes still read. */
+static const lv_font_t *const font_status = UI_FONT_14;
+static const lv_font_t *const font_heading = UI_FONT_16B;
 
-static void status_line(gadget_ui_t *ui, int32_t width) {
-  char right[32];
-  lv_obj_t *left = ui_label(ui->root, font_small, ui_conn_color(ui), ui_conn_label(ui));
-  lv_obj_set_pos(left, 6, 4);
+static void status_line(gadget_ui_t *ui) {
+  int32_t y = (STATUS_H - lv_font_get_line_height(font_status)) / 2;
+  lv_obj_t *left = ui_label(ui->root, font_status, ui_conn_color(ui), ui_conn_label(ui));
+  lv_obj_set_pos(left, 8, y);
   ui_hold_is_back(ui, left);
-  ui_status_right(ui, right, sizeof(right));
-  lv_obj_t *label = ui_label(ui->root, font_small, UI_TEXT_DIM, right);
-  lv_obj_align(label, LV_ALIGN_TOP_RIGHT, -6, 4);
-  ui_box(ui->root, 0, STATUS_H - 1, width, 1, UI_ROW_SELECTED);
+  lv_obj_align(ui_status_marks(ui, ui->root, font_status), LV_ALIGN_TOP_RIGHT, -8, y);
 }
 
 static void board(gadget_ui_t *ui) {
@@ -29,10 +32,12 @@ static void board(gadget_ui_t *ui) {
   int fit = (int)((height - STATUS_H) / (ROW_H + ROW_GAP));
   int first = ui_first_row(ui, fit);
   int selected = gadget_model_selected(model);
+  int32_t row_w = width - 2 * ROW_INSET;
+  int32_t text_w = row_w - TEXT_X - 8;
 
-  status_line(ui, width);
+  status_line(ui);
   if (gadget_model_count(model) == 0) {
-    lv_obj_t *empty = ui_label(ui->root, font_title, UI_TEXT_DIM,
+    lv_obj_t *empty = ui_label(ui->root, font_text, UI_TEXT_DIM,
                                ui_online(ui) ? "Nothing running" : "No threads yet");
     lv_obj_align(empty, LV_ALIGN_CENTER, 0, 0);
     return;
@@ -41,19 +46,27 @@ static void board(gadget_ui_t *ui) {
     gadget_row_t *row = gadget_model_at(model, first + slot);
     if (row == NULL) break;
     bool is_selected = first + slot == selected;
-    int32_t y = STATUS_H + ROW_GAP + slot * (ROW_H + ROW_GAP);
-    lv_obj_t *box = ui_box(ui->root, 0, y, width, ROW_H, is_selected ? UI_ROW_SELECTED : UI_ROW);
-    ui_box(box, 0, 0, BAR_W, ROW_H, ui_phase_color(ui, row));
+    int32_t y = STATUS_H + slot * (ROW_H + ROW_GAP);
+    /* Only the selected row is lit; the rest are their bar and their words on black. */
+    lv_obj_t *box = ui_box(ui->root, ROW_INSET, y, row_w, ROW_H, UI_ROW_SELECTED);
+    lv_obj_set_style_radius(box, 6, 0);
+    if (!is_selected) lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
+    lv_obj_t *bar = ui_box(box, 0, BAR_INSET, BAR_W, ROW_H - 2 * BAR_INSET, ui_phase_color(ui, row));
+    lv_obj_set_style_radius(bar, BAR_W / 2, 0);
     lv_obj_t *title = ui_label_lines(box, font_title, ui_online(ui) ? UI_TEXT : UI_TEXT_DIM,
-                                     row->title, width - BAR_W - 12, 2);
-    lv_obj_set_pos(title, BAR_W + 6, 3);
-    lv_obj_t *sub = ui_row_line(ui, box, font_small, row, width - BAR_W - 12, is_selected, true);
-    lv_obj_set_pos(sub, BAR_W + 6, ROW_H - lv_font_get_line_height(font_small) - 3);
+                                     row->title, text_w, 2);
+    lv_obj_update_layout(title);
+    /* The title and the line under it sit together, in the middle of the row. */
+    int32_t line_h = lv_font_get_line_height(font_small);
+    int32_t top = (ROW_H - lv_obj_get_height(title) - 2 - line_h) / 2;
+    lv_obj_set_pos(title, TEXT_X, top);
+    lv_obj_t *sub = ui_row_line(ui, box, font_small, row, text_w, is_selected, true);
+    lv_obj_set_pos(sub, TEXT_X, top + lv_obj_get_height(title) + 2);
     ui_on_row_click(ui, box, first + slot);
   }
   int more = gadget_model_count(model) - first - fit;
-  if (first > 0) ui_box(ui->root, width - 3, STATUS_H + ROW_GAP, 3, 8, UI_TEXT_DIM);
-  if (more > 0) ui_box(ui->root, width - 3, height - 10, 3, 8, UI_TEXT_DIM);
+  if (first > 0) ui_box(ui->root, width - 2, STATUS_H + 2, 2, 10, UI_GREY);
+  if (more > 0) ui_box(ui->root, width - 2, height - 12, 2, 10, UI_GREY);
 }
 
 static lv_obj_t *section(lv_obj_t *parent, int32_t width) {
@@ -81,13 +94,12 @@ static void detail(gadget_ui_t *ui, gadget_row_t *row) {
   }
 
   lv_obj_t *head = section(ui->root, width);
+  lv_snprintf(footer, sizeof(footer), "%s%s %s", touch ? UI_ICON_BACK "  " : "",
+              ui_phase_icon(row->phase), ui_phase_label(row->phase));
+  lv_obj_t *phase = ui_label(head, font_small, color, footer);
   if (touch) {
-    lv_snprintf(footer, sizeof(footer), LV_SYMBOL_LEFT "  %s", ui_phase_label(row->phase));
-    lv_obj_t *back = ui_label(head, font_small, color, footer);
-    lv_obj_set_ext_click_area(back, 10);
-    ui_click_sends(ui, back, GADGET_IN_BACK);
-  } else {
-    ui_label(head, font_small, color, ui_phase_label(row->phase));
+    lv_obj_set_ext_click_area(phase, 10);
+    ui_click_sends(ui, phase, GADGET_IN_BACK);
   }
   ui_label_lines(head, font_heading, UI_TEXT, row->title, width - 16, 3);
   ui_label_lines(head, font_small, UI_TEXT_DIM, row->project, width - 16, 1);
@@ -97,7 +109,7 @@ static void detail(gadget_ui_t *ui, gadget_row_t *row) {
   lv_obj_set_style_border_side(body, LV_BORDER_SIDE_TOP, 0);
   lv_obj_set_style_border_width(body, 1, 0);
   lv_obj_set_style_border_color(body, UI_ROW_SELECTED, 0);
-  ui_fill_body(ui, body, row, font_title, font_small, width - 22);
+  ui_fill_body(ui, body, row, font_text, font_small, width - 22);
 
   lv_color_t footer_color = ui_footer(ui, footer, sizeof(footer));
   if (ui_touch_actions(ui, row)) {
@@ -109,7 +121,7 @@ static void detail(gadget_ui_t *ui, gadget_row_t *row) {
     lv_obj_set_style_pad_column(foot, BUTTON_GAP, 0);
     lv_obj_set_style_bg_color(foot, UI_ROW, 0);
     for (int i = 0; i < count; i++) {
-      lv_obj_set_size(ui_button(ui, foot, &actions[i], font_small), (width - 16 - BUTTON_GAP) / 2,
+      lv_obj_set_size(ui_button(ui, foot, &actions[i], font_title), (width - 16 - BUTTON_GAP) / 2,
                       BUTTON_H);
     }
   } else if (footer[0] != '\0') {
@@ -129,7 +141,7 @@ static void message(gadget_ui_t *ui, const char *title, const char *body, const 
   lv_obj_t *heading = ui_label(ui->root, font_heading, UI_TEXT, title);
   lv_obj_set_width(heading, width - 16);
   lv_obj_set_style_text_align(heading, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_t *text = ui_label(ui->root, font_title, UI_TEXT_DIM, body);
+  lv_obj_t *text = ui_label(ui->root, font_text, UI_TEXT_DIM, body);
   lv_obj_set_width(text, width - 16);
   lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
   if (foot[0] != '\0') {

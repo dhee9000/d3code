@@ -5,6 +5,7 @@
       "v": 1,
       "name": "Desk gadget",
       "time": 1797175052,
+      "offset": -360,
       "can": {
         "respond": true,
         "stop": true,

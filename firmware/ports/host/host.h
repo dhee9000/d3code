@@ -57,7 +57,8 @@ extern const gadget_transport_hal_t host_transport;
 /* A server that lives in the process: it answers with the fixture frames and a few more. */
 extern const gadget_transport_hal_t demo_transport;
 bool demo_load(const char *fixtures_path);
-/* "drop", "restore", "revoke" or "version". */
+/* "drop", "restore", "revoke" or "version", and what moves the idle face: "calm", "finish",
+   "fail", "busy", "new" and "leave". */
 bool demo_command(const char *verb);
 
 bool screen_open(const gadget_board_t *board, bool headless);

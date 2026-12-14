@@ -140,6 +140,8 @@ export const GadgetServerMessage = Schema.Union([
     name: Schema.String,
     /** Unix seconds, for a gadget with no clock of its own. */
     time: Schema.Int,
+    /** Minutes east of UTC where the server is, so the gadget can show its owner's local time. */
+    offset: Schema.optionalKey(Schema.Int),
     can: GadgetPermissions,
   }),
   /** The last frame before the server closes the socket. `version` means update the firmware. */

@@ -31,37 +31,56 @@ const char *ui_phase_label(uint8_t phase) {
   }
 }
 
+const char *ui_phase_icon(uint8_t phase) {
+  switch (phase) {
+    case GADGET_PHASE_APPROVAL: return UI_ICON_APPROVAL;
+    case GADGET_PHASE_INPUT: return UI_ICON_QUESTION;
+    case GADGET_PHASE_DONE: return UI_ICON_DONE;
+    case GADGET_PHASE_FAILED: return UI_ICON_FAILED;
+    default: return UI_ICON_WORKING;
+  }
+}
+
 const char *ui_conn_label(const gadget_ui_t *ui) {
   switch (ui->app->model.conn) {
-    case GADGET_CONN_ONLINE: return "Online";
-    case GADGET_CONN_CONNECTING: return "Connecting...";
-    default: return "Reconnecting...";
+    case GADGET_CONN_ONLINE: return UI_ICON_ONLINE;
+    case GADGET_CONN_CONNECTING: return UI_ICON_CONNECTING " Connecting\xE2\x80\xA6";
+    default: return UI_ICON_OFFLINE " Offline";
   }
 }
 
 lv_color_t ui_conn_color(const gadget_ui_t *ui) {
-  return ui_online(ui) ? UI_GOOD : UI_WARN;
+  return ui_online(ui) ? UI_TEXT_DIM : UI_WARN;
 }
 
-void ui_status_right(const gadget_ui_t *ui, char *out, size_t cap) {
+lv_obj_t *ui_status_marks(const gadget_ui_t *ui, lv_obj_t *parent, const lv_font_t *font) {
   const gadget_app_t *app = ui->app;
   int waiting = ui_online(ui) ? gadget_model_attention_count(&app->model) : 0;
-  int battery = -1;
-  size_t length = 0;
-  out[0] = '\0';
+  char text[24];
+  lv_obj_t *row = ui_box(parent, 0, 0, LV_SIZE_CONTENT, LV_SIZE_CONTENT, UI_BLACK);
+  lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(row, lv_font_get_line_height(font) / 2, 0);
+  if (waiting > 0) {
+    lv_snprintf(text, sizeof(text), UI_ICON_NEEDS_YOU " %d", waiting);
+    ui_label(row, font, UI_WARN, text);
+  }
+  if (app->model.quiet) ui_label(row, font, UI_TEXT_DIM, UI_ICON_QUIET);
 #if GADGET_HAS_BATTERY
   if (app->hal.power != NULL && app->hal.board->battery) {
-    battery = app->hal.power->battery_percent(app->hal.power->ctx);
+    static const char *const levels[] = {UI_ICON_BATTERY_0, UI_ICON_BATTERY_1, UI_ICON_BATTERY_2,
+                                         UI_ICON_BATTERY_3, UI_ICON_BATTERY_4};
+    int battery = app->hal.power->battery_percent(app->hal.power->ctx);
+    bool charging = app->hal.power->charging != NULL && app->hal.power->charging(app->hal.power->ctx);
+    if (battery >= 0) {
+      int level = battery >= 88 ? 4 : battery >= 63 ? 3 : battery >= 38 ? 2 : battery >= 13 ? 1 : 0;
+      ui_label(row, font, level == 0 && !charging ? UI_BAD : UI_TEXT_DIM,
+               charging ? UI_ICON_CHARGING : levels[level]);
+    }
   }
 #endif
-  if (waiting > 0) length += (size_t)lv_snprintf(out + length, cap - length, "%d waiting", waiting);
-  if (app->model.quiet && length < cap) {
-    length += (size_t)lv_snprintf(out + length, cap - length, "%s" LV_SYMBOL_MUTE,
-                                  length > 0 ? "  " : "");
-  }
-  if (battery >= 0 && length < cap) {
-    lv_snprintf(out + length, cap - length, "%s%d%%", length > 0 ? "  " : "", battery);
-  }
+  return row;
 }
 
 lv_color_t ui_footer(gadget_ui_t *ui, char *out, size_t cap) {
@@ -211,9 +230,9 @@ lv_obj_t *ui_row_line(gadget_ui_t *ui, lv_obj_t *parent, const lv_font_t *font,
   if (row->line[0] != '\0') {
     lv_snprintf(text, sizeof(text), "%s", row->line);
   } else if (with_project) {
-    lv_snprintf(text, sizeof(text), "%s - %s", ui_phase_label(row->phase), row->project);
+    lv_snprintf(text, sizeof(text), "%s %s", ui_phase_icon(row->phase), row->project);
   } else {
-    lv_snprintf(text, sizeof(text), "%s", ui_phase_label(row->phase));
+    lv_snprintf(text, sizeof(text), "%s %s", ui_phase_icon(row->phase), ui_phase_label(row->phase));
   }
   for (char *c = text; *c != '\0'; c++) {
     if (*c == '\n') *c = ' ';
@@ -277,7 +296,7 @@ void ui_fill_body(gadget_ui_t *ui, lv_obj_t *body, gadget_row_t *row, const lv_f
   }
   if (model->summary_state != GADGET_SUMMARY_NONE && strcmp(model->summary_thread, row->id) == 0) {
     bool ready = model->summary_state == GADGET_SUMMARY_READY;
-    ui_label(body, small, UI_TEXT_DIM, ready ? "Summary" : "Summarizing...");
+    ui_label(body, small, UI_TEXT_DIM, ready ? "Summary" : "Summarizing\xE2\x80\xA6");
     if (ready) lv_obj_set_width(ui_label(body, font, UI_TEXT, model->summary_text), width);
   }
 }
@@ -450,6 +469,8 @@ void gadget_ui_render(gadget_ui_t *ui) {
       ui->drawn = false;
     }
   }
+  /* The idle face draws itself, frame by frame. */
+  if (ui_idle_render(ui)) return;
   if (ui->drawn && ui->revision == app->model.revision) return;
   ui->drawn = true;
 

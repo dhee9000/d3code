@@ -1,4 +1,4 @@
-foreach(name protocol model behaviors app one_button dial)
+foreach(name protocol model behaviors app one_button dial idle)
   add_executable(test_${name} test_${name}.c)
   target_link_libraries(test_${name} PRIVATE gadget_core)
   target_include_directories(test_${name} PRIVATE
@@ -14,3 +14,4 @@ add_test(NAME behaviors COMMAND test_behaviors)
 add_test(NAME app COMMAND test_app)
 add_test(NAME one_button COMMAND test_one_button)
 add_test(NAME dial COMMAND test_dial)
+add_test(NAME idle COMMAND test_idle)

@@ -38,6 +38,9 @@ typedef struct {
       int32_t v;
       const char *name;
       int64_t time;
+      /* Minutes east of UTC where the server is; old servers do not say. */
+      bool has_offset;
+      int32_t offset;
       bool respond, stop, send;
     } welcome;
     struct {

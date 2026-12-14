@@ -21,7 +21,7 @@ static round_t measure(gadget_ui_t *ui) {
   int32_t h = lv_obj_get_height(ui->root);
   round_t r = {.d = w < h ? w : h};
   bool large = r.d >= 400;
-  r.title = large ? UI_FONT_20 : UI_FONT_14;
+  r.title = large ? UI_FONT_22B : UI_FONT_14B;
   r.text = large ? UI_FONT_20 : UI_FONT_14;
   r.small = large ? UI_FONT_16 : UI_FONT_12;
   r.rows = large ? 4 : 3;
@@ -64,18 +64,17 @@ static lv_obj_t *band_label(gadget_ui_t *ui, const round_t *r, int32_t y, const 
 static void board(gadget_ui_t *ui) {
   gadget_model_t *model = &ui->app->model;
   round_t r = measure(ui);
-  char text[GADGET_PROJECT_SIZE + 32];
   int first = ui_first_row(ui, r.rows);
   int selected = gadget_model_selected(model);
   int32_t gap = r.d / 100 + 1;
   int32_t top = r.d * 17 / 100;
   int32_t row_h = (r.d * 66 / 100 - gap * (r.rows - 1)) / r.rows;
 
-  ui_hold_is_back(
-      ui, band_label(ui, &r, r.d * 7 / 100, r.small, ui_conn_color(ui), ui_conn_label(ui), 1));
-  ui_status_right(ui, text, sizeof(text));
-  band_label(ui, &r, r.d * 93 / 100 - lv_font_get_line_height(r.small), r.small, UI_TEXT_DIM, text,
-             1);
+  /* The connection at twelve o'clock and the marks at six, each the same distance from the rim. */
+  int32_t rim = r.d * (r.d >= 400 ? 5 : 7) / 100;
+  ui_hold_is_back(ui, band_label(ui, &r, rim, r.text, ui_conn_color(ui), ui_conn_label(ui), 1));
+  lv_obj_align(ui_status_marks(ui, ui->root, r.text), LV_ALIGN_TOP_MID, 0,
+               r.d - rim - lv_font_get_line_height(r.text));
 
   if (gadget_model_count(model) == 0) {
     band_label(ui, &r, r.d / 2 - lv_font_get_line_height(r.title) / 2, r.title, UI_TEXT_DIM,
@@ -129,8 +128,12 @@ static void detail(gadget_ui_t *ui, gadget_row_t *row) {
   bool touch = ui->app->hal.board->touch;
   int32_t x, w;
 
-  lv_snprintf(footer, sizeof(footer), "%s%s", touch ? LV_SYMBOL_LEFT "  " : "",
-              ui_online(ui) ? ui_phase_label(row->phase) : ui_conn_label(ui));
+  if (ui_online(ui)) {
+    lv_snprintf(footer, sizeof(footer), "%s%s %s", touch ? UI_ICON_BACK "  " : "",
+                ui_phase_icon(row->phase), ui_phase_label(row->phase));
+  } else {
+    lv_snprintf(footer, sizeof(footer), "%s%s", touch ? UI_ICON_BACK "  " : "", ui_conn_label(ui));
+  }
   lv_obj_t *phase =
       band_label(ui, &r, r.phase_y, r.small, ui_online(ui) ? color : UI_WARN, footer, 1);
   if (touch) {

@@ -112,6 +112,7 @@ export const GADGET_PROTOCOL_FIXTURES: {
       v: GADGET_PROTOCOL_VERSION,
       name: "Desk gadget",
       time: 1797175052,
+      offset: -360,
       can: { respond: true, stop: true, send: false },
     },
     {
