@@ -1,6 +1,7 @@
 import type {
   BranchNamingOptions,
   ChatAttachment,
+  CompanionDisplay,
   ModelSelection,
   ProjectId,
   PullRequestReviewGuide,
@@ -111,6 +112,26 @@ export type ReviewGuideGenerationResult = Omit<
   "headSha" | "generatedAt" | "modelSelection"
 >;
 
+export interface ThreadStatusSummaryGenerationInput {
+  cwd: string;
+  title: string;
+  /** The status in plain words, as the UI would label it ("working", "waiting for approval"). */
+  statusLabel: string;
+  /** The pending approval or question, already flattened to text. */
+  pendingRequest?: string | undefined;
+  lastError?: string | undefined;
+  /** Recent conversation, formatted the way thread titles see it. */
+  conversation: string;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+}
+
+export interface ThreadStatusSummaryGenerationResult {
+  summary: string;
+  /** Absent when the model gave no display that fits the catalog. */
+  display?: CompanionDisplay | undefined;
+}
+
 export interface TranscriptionPostProcessingInput {
   cwd: string;
   prompt: string;
@@ -145,4 +166,8 @@ export interface ProviderTextGeneration {
   readonly generateReviewGuide: (
     input: ReviewGuideGenerationInput,
   ) => Effect.Effect<ReviewGuideGenerationResult, TextGenerationError>;
+
+  readonly generateThreadStatusSummary: (
+    input: ThreadStatusSummaryGenerationInput,
+  ) => Effect.Effect<ThreadStatusSummaryGenerationResult, TextGenerationError>;
 }

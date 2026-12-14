@@ -1,5 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
+import { useCompanionMode } from "../companion/companionMode";
+import { CompanionBoard } from "../components/companion/CompanionBoard";
 import { ThreadRouteView } from "../components/ThreadRouteView";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
@@ -12,6 +14,7 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
+  const companion = useCompanionMode();
   return (
     <>
       {shownTarget?.kind === "server" && !modalOpen ? (
@@ -25,7 +28,8 @@ function ChatRouteLayout() {
         <Outlet />
       )}
       {modalOpen ? <Outlet /> : null}
-      <GlobalVoiceInputIndicator hidden={modalOpen} />
+      <GlobalVoiceInputIndicator hidden={modalOpen || companion} />
+      {companion ? <CompanionBoard /> : null}
     </>
   );
 }

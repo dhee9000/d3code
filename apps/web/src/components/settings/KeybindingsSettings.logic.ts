@@ -489,6 +489,7 @@ export function buildKeybindingCommandOptions(
 const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "workspace.focusNext": msg("Focus Next Workspace Area"),
   "workspace.focusPrevious": msg("Focus Previous Workspace Area"),
+  "composer.send": msg("Composer: Send Message"),
   "composer.sendAlternate": msg("Composer: Opposite Queue or Steer Action"),
   "composer.sendBackground": msg("Composer: Start in Background"),
   "composer.sendAndNewThread": msg("Composer: Send and Start New Thread"),
@@ -553,6 +554,15 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "thread.popout": msg("Thread: Pop Out into Window"),
   "thread.regenerateTitle": msg("Thread: Regenerate Title"),
   "thread.undo": msg("Thread: Undo"),
+  "thread.readStatus": msg("Thread: Read Status Aloud"),
+  "thread.nextAttention": msg("Thread: Next Needing Attention"),
+  "thread.previousAttention": msg("Thread: Previous Needing Attention"),
+  "request.accept": msg("Request: Accept"),
+  "request.decline": msg("Request: Decline"),
+  "announce.toggle": msg("Announcements: Toggle Spoken Status"),
+  "companion.toggle": msg("Companion View: Toggle"),
+  "companion.overview": msg("Companion View: Switch Between All Threads and One"),
+  "board.open": msg("Board: Open"),
 };
 
 // Whole labels: search titles keep the encoded message, which cannot nest another one.

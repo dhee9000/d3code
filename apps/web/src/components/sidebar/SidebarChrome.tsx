@@ -1,10 +1,19 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BotIcon,
+  KanbanIcon,
+  ChartNoAxesColumnIcon,
+  MonitorIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
+import { setCompanionMode } from "../../companion/companionMode";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -260,6 +269,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/settings" });
   };
 
+  const handleBotsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/bots" });
+  };
+
   const handleUsageClick = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -314,6 +328,23 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
+          <SidebarUtilityItem icon={<BotIcon />} label={gt`Bots`} onClick={handleBotsClick} />
+          <SidebarUtilityItem
+            icon={<KanbanIcon />}
+            label={gt({ context: "sidebar link to the board of threads" })`Board`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/board" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<MonitorIcon />}
+            label={gt`Companion view`}
+            onClick={() => {
+              closeMobileSidebar();
+              setCompanionMode(true);
+            }}
+          />
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
               icon={<ChartNoAxesColumnIcon />}

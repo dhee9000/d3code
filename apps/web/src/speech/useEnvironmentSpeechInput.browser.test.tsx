@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   canDictate: new Set<string>(),
   prepared: new Map<string, unknown>(),
   primaryEnvironmentId: "primary-env",
+  homeEnvironmentId: null as string | null,
   statusRequests: [] as string[],
   statusUnavailable: false,
   statusTier: "accelerated" as "cpu" | "accelerated",
@@ -76,6 +77,9 @@ vi.mock("../state/session", () => ({
     }
     return Option.some(prepared);
   },
+}));
+vi.mock("../home/homeEnvironment", () => ({
+  useHomeEnvironmentId: () => mocks.homeEnvironmentId,
 }));
 vi.mock("../state/clientHostEnvironment", () => ({ useIsClientHostEnvironment: () => false }));
 vi.mock("../state/environments", () => ({
@@ -230,6 +234,7 @@ function setup(options: { readonly destination?: string | null } = {}) {
   if (!options.destination) localStorage.removeItem("t3code:voice-audio-grant:v1");
   chooseTranscriptCleanup(false);
   mocks.primaryEnvironmentId = "primary-env";
+  mocks.homeEnvironmentId = null;
   mocks.connected = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.voiceCapable = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.cloudVoiceCapable.clear();
@@ -674,6 +679,23 @@ it("cleans text on a cloud-only draft environment only while cleanup is separate
   await screen.rerender(<Probe />);
   await act(() => mocks.voice.stop());
   expect(mocks.cleanupCalls).toHaveLength(1);
+});
+
+it("cleans text on the home environment, and on the draft's when home cannot", async () => {
+  setup({ destination: "env-a" });
+  mocks.homeEnvironmentId = "env-b";
+  chooseTranscriptCleanup(true);
+  await using screen = await render(<Probe />);
+  await act(() => mocks.voice.start());
+  await act(() => mocks.voice.stop());
+  expect(mocks.transcribeCalls).toEqual(["env-a"]);
+  expect(mocks.cleanupCalls).toEqual(["env-b"]);
+
+  mocks.canDictate.delete("env-b");
+  await screen.rerender(<Probe />);
+  await act(() => mocks.voice.start());
+  await act(() => mocks.voice.stop());
+  expect(mocks.cleanupCalls).toEqual(["env-b", THREAD_ENV]);
 });
 
 it("delivers a queued submission for a persistent draft after switching owners", async () => {

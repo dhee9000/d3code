@@ -253,6 +253,22 @@ const ICON_VARIANTS = [
       windowsIco: BRAND_ASSET_PATHS.productionWindowsIconIco,
     },
   },
+  {
+    label: "d3",
+    source: BRAND_ASSET_PATHS.d3IconComposerProject,
+    outputs: {
+      ios: BRAND_ASSET_PATHS.d3IosIconPng,
+      macos: BRAND_ASSET_PATHS.d3MacIconPng,
+      universal: BRAND_ASSET_PATHS.d3LinuxIconPng,
+      appleTouch: BRAND_ASSET_PATHS.d3WebAppleTouchIconPng,
+      webIcon192: BRAND_ASSET_PATHS.d3WebIcon192Png,
+      webIcon512: BRAND_ASSET_PATHS.d3WebIcon512Png,
+      favicon16: BRAND_ASSET_PATHS.d3WebFavicon16Png,
+      favicon32: BRAND_ASSET_PATHS.d3WebFavicon32Png,
+      faviconIco: BRAND_ASSET_PATHS.d3WebFaviconIco,
+      windowsIco: BRAND_ASSET_PATHS.d3WindowsIconIco,
+    },
+  },
 ] as const satisfies ReadonlyArray<IconVariant>;
 
 const RepositoryRoot = Effect.service(Path.Path).pipe(

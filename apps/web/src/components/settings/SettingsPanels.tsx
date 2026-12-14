@@ -559,6 +559,26 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
+    ...(settings.gamepadEnabled !== DEFAULT_UNIFIED_SETTINGS.gamepadEnabled
+      ? [gt`Game controller`]
+      : []),
+    ...(JSON.stringify(settings.gamepadBindings) !==
+      JSON.stringify(DEFAULT_UNIFIED_SETTINGS.gamepadBindings) ||
+    Object.keys(settings.gamepadProfileBindings).length > 0 ||
+    settings.gamepadProfile !== DEFAULT_UNIFIED_SETTINGS.gamepadProfile
+      ? [gt`Controller buttons`]
+      : []),
+    ...(settings.companionIdleMinutes !== DEFAULT_UNIFIED_SETTINGS.companionIdleMinutes
+      ? [gt`Idle screen`]
+      : []),
+    ...(settings.companionScene !== DEFAULT_UNIFIED_SETTINGS.companionScene ? [gt`Scene`] : []),
+    ...(settings.boardView !== DEFAULT_UNIFIED_SETTINGS.boardView ? [gt`Board view`] : []),
+    ...(settings.speechOutputRate !== DEFAULT_UNIFIED_SETTINGS.speechOutputRate ||
+    settings.speechOutputVoice !== DEFAULT_UNIFIED_SETTINGS.speechOutputVoice ||
+    settings.speechOutputEngine !== DEFAULT_UNIFIED_SETTINGS.speechOutputEngine ||
+    settings.announceAttentionEnabled !== DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled
+      ? [gt`Spoken status`]
+      : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
       ? [gt`Project Grouping`]
       : []),
@@ -749,6 +769,17 @@ export function useSettingsRestore(onRestored?: () => void) {
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
+      gamepadEnabled: DEFAULT_UNIFIED_SETTINGS.gamepadEnabled,
+      gamepadBindings: DEFAULT_UNIFIED_SETTINGS.gamepadBindings,
+      gamepadProfileBindings: DEFAULT_UNIFIED_SETTINGS.gamepadProfileBindings,
+      gamepadProfile: DEFAULT_UNIFIED_SETTINGS.gamepadProfile,
+      companionIdleMinutes: DEFAULT_UNIFIED_SETTINGS.companionIdleMinutes,
+      companionScene: DEFAULT_UNIFIED_SETTINGS.companionScene,
+      boardView: DEFAULT_UNIFIED_SETTINGS.boardView,
+      speechOutputRate: DEFAULT_UNIFIED_SETTINGS.speechOutputRate,
+      speechOutputVoice: DEFAULT_UNIFIED_SETTINGS.speechOutputVoice,
+      speechOutputEngine: DEFAULT_UNIFIED_SETTINGS.speechOutputEngine,
+      announceAttentionEnabled: DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,

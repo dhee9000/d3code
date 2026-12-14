@@ -32,6 +32,7 @@ import {
   useClientSettingsHydrated,
   useEnvironmentSettings,
 } from "../hooks/useSettings";
+import { useHomeEnvironmentId } from "../home/homeEnvironment";
 import { useIsClientHostEnvironment } from "../state/clientHostEnvironment";
 import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
@@ -91,7 +92,10 @@ export type VoiceInputPersistentDraft = {
 };
 
 type HookInput = {
-  /** The draft's own environment. Optional transcript cleanup runs there, never on the audio destination. */
+  /**
+   * The draft's own environment. Optional transcript cleanup runs on the home environment, or
+   * here when there is no home that can; the audio destination is never chosen for it.
+   */
   readonly environmentId: EnvironmentId;
   /** The draft's project: its vocabulary on that environment and its name become recognition hints. */
   readonly projectId?: ProjectId | null | undefined;
@@ -179,6 +183,15 @@ export function useVoiceTranscriptionDestination() {
   };
 }
 
+function useTranscriptCleanupConnection(environmentId: EnvironmentId | null) {
+  const capabilities = useEnvironment(environmentId)?.serverConfig?.environment.capabilities;
+  const connection = Option.getOrNull(usePreparedConnection(environmentId));
+  const permitted = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  return permitted && (capabilities?.voiceTranscription || capabilities?.cloudVoiceTranscription)
+    ? connection
+    : null;
+}
+
 export function useEnvironmentSpeechInput(input: HookInput) {
   const navigate = useNavigate();
   const destination = useVoiceTranscriptionDestination();
@@ -187,15 +200,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const grantId = destination.grantId;
   const cloudProvider = destination.cloudProvider;
   const cloudModel = destination.cloudModel;
-  const draftCapabilities = useEnvironment(input.environmentId)?.serverConfig?.environment
-    .capabilities;
-  const originatingConnection = Option.getOrNull(usePreparedConnection(input.environmentId));
-  const canCleanUp = useEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope);
-  const cleanupPrepared =
-    canCleanUp &&
-    (draftCapabilities?.voiceTranscription || draftCapabilities?.cloudVoiceTranscription)
-      ? originatingConnection
-      : null;
+  const homeCleanup = useTranscriptCleanupConnection(useHomeEnvironmentId());
+  const draftCleanup = useTranscriptCleanupConnection(input.environmentId);
+  const cleanupPrepared = homeCleanup ?? draftCleanup;
   const clientSettings = useClientSettings();
   const projectId = input.projectId ?? null;
   const projectWords = useEnvironmentSettings(

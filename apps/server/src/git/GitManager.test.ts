@@ -322,6 +322,7 @@ function createTextGeneration(
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),
+    generateThreadStatusSummary: () => Effect.succeed({ summary: "idle" }),
     ...overrides,
   };
 
@@ -373,6 +374,7 @@ function createTextGeneration(
     generateReviewGuide: (input) => implementation.generateReviewGuide(input),
     generateTranscriptionPostProcessing: (input) =>
       implementation.generateTranscriptionPostProcessing(input),
+    generateThreadStatusSummary: (input) => implementation.generateThreadStatusSummary(input),
   };
 }
 

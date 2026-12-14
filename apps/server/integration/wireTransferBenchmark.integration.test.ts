@@ -137,6 +137,10 @@ import * as ProviderSessionManager from "../src/orchestration-v2/ProviderSession
 import * as PullRequestSyncReactor from "../src/orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadIssueService from "../src/orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunchService from "../src/orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadStatusSummaryService from "../src/orchestration-v2/ThreadStatusSummaryService.ts";
+import * as ThreadBoardService from "../src/orchestration-v2/ThreadBoardService.ts";
+import * as BotService from "../src/bots/BotService.ts";
+import * as BotStore from "../src/bots/BotStore.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../src/orchestration-v2/ThreadSearch.ts";
 import * as ThreadViewers from "../src/orchestration-v2/ThreadViewers.ts";
@@ -1315,6 +1319,10 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(WorkspacePaths.WorkspacePaths)({}),
         Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),
         Layer.mock(TriageService.TriageService)({}),
+        Layer.mock(ThreadStatusSummaryService.ThreadStatusSummaryService)({}),
+        Layer.mock(ThreadBoardService.ThreadBoardService)({}),
+        BotStore.layerEmpty,
+        Layer.mock(BotService.BotService)({}),
         Layer.mock(TextGenerators.TextGenerators)({}),
         Layer.mock(ProjectFaviconResolver.ProjectFaviconResolver)({}),
         Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({}),

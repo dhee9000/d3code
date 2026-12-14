@@ -15,6 +15,7 @@ import {
   type DirectoryRecord,
 } from "@electron/asar";
 
+import { APP_FLAVOR_ENV, resolveAppFlavor } from "@t3tools/shared/appFlavor";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
@@ -30,6 +31,7 @@ import {
   updateReleasePackageVersions,
 } from "./update-release-package-versions.ts";
 import { applyWebBrandAssets } from "./apply-web-brand-assets.ts";
+import { applyFlavorBrandText, flavorBrandText } from "./lib/flavor-brand-text.ts";
 import {
   BRAND_ASSET_PATHS,
   resolveWebAssetBrandForChannel,
@@ -63,7 +65,8 @@ import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
-const DESKTOP_APP_ID = "com.t3tools.t3code";
+const BUILD_FLAVOR = resolveAppFlavor(loadRepoEnv()[APP_FLAVOR_ENV]);
+const DESKTOP_APP_ID = BUILD_FLAVOR.appId;
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -2795,10 +2798,26 @@ export function isDesktopPreviewVersion(version: string): boolean {
 }
 
 export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
+  if (BUILD_FLAVOR.id === "d3") return "d3";
   return resolveWebAssetBrandForChannel(resolveDesktopUpdateChannel(version));
 }
 
 export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
+  if (BUILD_FLAVOR.id === "d3") {
+    return {
+      macIconPng: BRAND_ASSET_PATHS.d3MacIconPng,
+      linuxIconPng: BRAND_ASSET_PATHS.d3LinuxIconPng,
+      windowsIconIco: BRAND_ASSET_PATHS.d3WindowsIconIco,
+    };
+  }
+  // A flavor without its own artwork is told apart in the Dock by the blueprint icon.
+  if (!BUILD_FLAVOR.official) {
+    return {
+      macIconPng: BRAND_ASSET_PATHS.developmentDesktopIconPng,
+      linuxIconPng: BRAND_ASSET_PATHS.developmentUniversalIconPng,
+      windowsIconIco: BRAND_ASSET_PATHS.developmentWindowsIconIco,
+    };
+  }
   if (resolveDesktopUpdateChannel(version) === "nightly") {
     return {
       macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
@@ -2830,6 +2849,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
 }
 
 export function resolveDesktopProductName(version: string): string {
+  if (!BUILD_FLAVOR.official) return BUILD_FLAVOR.baseName;
   return resolveDesktopUpdateChannel(version) === "nightly"
     ? "T3 Code (Nightly)"
     : (desktopPackageJson.productName ?? "T3 Code");
@@ -2855,7 +2875,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
-    artifactName: "T3-Code-${version}-${arch}.${ext}",
+    artifactName: `${BUILD_FLAVOR.artifactPrefix}-\${version}-\${arch}.\${ext}`,
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -2953,10 +2973,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         ],
       },
       protocols: [
-        {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
-        },
+        // A flavor claims its own scheme and leaves `t3code` links to the official app.
+        BUILD_FLAVOR.official
+          ? { name: "T3 Code", schemes: ["t3code", "t3code-dev"] }
+          : { name: BUILD_FLAVOR.baseName, schemes: [BUILD_FLAVOR.linkScheme] },
         {
           name: "Web site URL",
           schemes: ["http", "https"],
@@ -2971,6 +2991,14 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           }
         : {}),
     };
+  }
+
+  if (platform === "mac" && !BUILD_FLAVOR.official) {
+    // The permission prompts macOS shows name the app that asks.
+    const { extendInfo: info } = buildConfig.mac as { extendInfo: Record<string, unknown> };
+    for (const [key, value] of Object.entries(info)) {
+      if (typeof value === "string") info[key] = flavorBrandText(value, BUILD_FLAVOR);
+    }
   }
 
   if (platform === "mac" && target === "dmg") {
@@ -3006,10 +3034,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       synopsis: "Desktop GUI for coding agents",
       maintainer: "T3 Tools <hello@t3.codes>",
       protocols: [
-        {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
-        },
+        BUILD_FLAVOR.official
+          ? { name: "T3 Code", schemes: ["t3code", "t3code-dev"] }
+          : { name: BUILD_FLAVOR.baseName, schemes: [BUILD_FLAVOR.linkScheme] },
       ],
       desktop: {
         entry: {
@@ -3204,6 +3231,7 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
   const serverStageDir = path.join(input.stageRoot, "server");
   yield* fs.makeDirectory(path.join(serverStageDir, "apps/server"), { recursive: true });
   yield* fs.copy(input.serverDistDir, path.join(serverStageDir, "apps/server/dist"));
+  if (!BUILD_FLAVOR.official) applyFlavorBrandText(serverStageDir, BUILD_FLAVOR);
 
   const sidecarDependencies = {
     ...input.runtimeExternalDependencies,
@@ -4005,6 +4033,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     }
   }
   if (options.platform === "mac" && options.target === "dmg") {
+    // The background is drawn to a picture here, so its wording and mark are renamed first.
+    if (!BUILD_FLAVOR.official) {
+      applyFlavorBrandText(path.join(stageResourcesDir, "dmg"), BUILD_FLAVOR);
+    }
     yield* stageDesktopDmgBackground(
       stageResourcesDir,
       resolveDesktopUpdateChannel(appVersion),
@@ -4013,6 +4045,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
   if (options.platform !== "win") {
     yield* fs.copy(distDirs.serverDist, path.join(stageAppDir, "apps/server/dist"));
+  }
+  if (!BUILD_FLAVOR.official) {
+    const renamed = applyFlavorBrandText(stageAppDir, BUILD_FLAVOR);
+    yield* Effect.log(`[desktop-artifact] Renamed ${renamed} files to ${BUILD_FLAVOR.baseName}.`);
   }
   yield* stageResourceMonitor({
     repoRoot,

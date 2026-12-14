@@ -241,6 +241,11 @@ function selectOpenCodeRuntimeTextGeneration(
         v1: v1.generateTranscriptionPostProcessing(input),
         v2: v2.generateTranscriptionPostProcessing(input),
       }),
+    generateThreadStatusSummary: (input) =>
+      byOpenCodeRuntime(resolve, {
+        v1: v1.generateThreadStatusSummary(input),
+        v2: v2.generateThreadStatusSummary(input),
+      }),
   };
 }
 

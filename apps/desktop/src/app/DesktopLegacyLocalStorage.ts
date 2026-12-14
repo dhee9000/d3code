@@ -9,6 +9,7 @@ import * as Ref from "effect/Ref";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import { readChromiumLocalStorage } from "./chromiumLocalStorage.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import { desktopFlavor } from "./DesktopFlavor.ts";
 
 /** Reads the V1 profile without opening it in Chromium, even while V1 runs. */
 export class DesktopLegacyLocalStorage extends Context.Service<
@@ -50,7 +51,7 @@ const make = Effect.gen(function* () {
 
   const findV1LocalStorage = Effect.gen(function* () {
     let newest: { readonly directory: string; readonly mtime: number } | null = null;
-    for (const name of V1_PROFILE_NAMES) {
+    for (const name of desktopFlavor.official ? V1_PROFILE_NAMES : []) {
       const directory = path.join(environment.appDataDirectory, name, "Local Storage", "leveldb");
       const mtime = yield* newestFileMtime(directory);
       if (Option.isNone(mtime)) continue;

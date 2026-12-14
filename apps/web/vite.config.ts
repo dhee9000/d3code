@@ -12,6 +12,7 @@ import * as Hash from "effect/Hash";
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
+import { APP_FLAVOR_ENV, resolveAppFlavor } from "@t3tools/shared/appFlavor";
 import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
 
 import { cliTestFiles } from "../../scripts/lib/cli-test-files";
@@ -448,6 +449,7 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     define: {
+      __T3CODE_APP_FLAVOR__: JSON.stringify(resolveAppFlavor(process.env[APP_FLAVOR_ENV]).id),
       "import.meta.env.VITE_WS_URL": JSON.stringify(configuredWsUrl ?? ""),
       // Override .env URLs with empty values in single-origin dev so clients use window.location.origin.
       "import.meta.env.VITE_HTTP_URL": JSON.stringify(configuredHttpUrl ?? ""),

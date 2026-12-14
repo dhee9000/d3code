@@ -46,6 +46,7 @@ import {
   AuthAccessStreamError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
   type AuthEnvironmentScope,
@@ -154,6 +155,10 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
+import * as ThreadStatusSummaryService from "./orchestration-v2/ThreadStatusSummaryService.ts";
+import * as ThreadBoardService from "./orchestration-v2/ThreadBoardService.ts";
+import * as BotService from "./bots/BotService.ts";
+import * as BotStore from "./bots/BotStore.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
@@ -2150,6 +2155,10 @@ export const layerWsRpc = (
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
       const acpRegistryCatalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
+      const threadStatusSummary = yield* ThreadStatusSummaryService.ThreadStatusSummaryService;
+      const threadBoard = yield* ThreadBoardService.ThreadBoardService;
+      const botStore = yield* BotStore.BotStore;
+      const botService = yield* BotService.BotService;
       const acpRegistryRuntimeCoordinator =
         yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
       const acpRegistrySessions = yield* AcpRegistrySessions.AcpRegistrySessions;
@@ -3258,6 +3267,30 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.serverProbe]: (_input) =>
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
+        // A summary retells the thread, a linked environment's included, so it also takes the
+        // scope that reads threads.
+        [WS_METHODS.serverThreadStatusSummary]: (input) =>
+          authorizeEffect(AuthOrchestrationReadScope, threadStatusSummary.summarize(input)),
+        [WS_METHODS.serverSubscribeThreadStatusSummary]: (input) =>
+          Stream.unwrap(
+            authorizeEffect(
+              AuthOrchestrationReadScope,
+              Effect.sync(() => threadStatusSummary.watch(input)),
+            ),
+          ),
+        // Placements say which threads exist and how they stand, so this also takes the scope
+        // that reads threads.
+        [WS_METHODS.serverSubscribeThreadBoard]: (_input) =>
+          Stream.unwrap(
+            authorizeEffect(
+              AuthOrchestrationReadScope,
+              Effect.sync(() => threadBoard.watch),
+            ),
+          ),
+        [WS_METHODS.botsList]: (_input) => Effect.map(botStore.list, (bots) => ({ bots })),
+        [WS_METHODS.botsSave]: (input) => botStore.save(input),
+        [WS_METHODS.botsDelete]: (input) => botStore.remove(input.id),
+        [WS_METHODS.botsOpenChat]: (input) => botService.openChat(input),
         [WS_METHODS.serverGetConfig]: (_input) =>
           loadServerConfig({
             usageLimitsCommand: false,

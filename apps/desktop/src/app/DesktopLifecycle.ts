@@ -1,3 +1,4 @@
+import { toOfficialLinkScheme } from "@t3tools/shared/appFlavor";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -244,7 +245,9 @@ export const make = DesktopLifecycle.of({
         execPath: channelSwitch?.execPath ?? (yield* HostProcess.ExecutablePath),
         args: channelSwitch
           ? []
-          : args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),
+          : args
+              .slice(1)
+              .filter((arg) => !toOfficialLinkScheme(arg).toLowerCase().startsWith(appLinkPrefix)),
       });
       yield* electronApp.exit(0);
     }).pipe(

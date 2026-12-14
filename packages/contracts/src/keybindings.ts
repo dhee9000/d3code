@@ -46,8 +46,14 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.popout",
   "thread.regenerateTitle",
   "thread.undo",
+  "thread.readStatus",
+  "thread.nextAttention",
+  "thread.previousAttention",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ] as const;
+
+/** Answering the open thread's pending approval or question without reaching for the mouse. */
+const REQUEST_KEYBINDING_COMMANDS = ["request.accept", "request.decline"] as const;
 
 const MODEL_PICKER_KEYBINDING_COMMANDS = [
   "modelPicker.toggle",
@@ -92,6 +98,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "appearance.cycle",
   "themeEditor.toggle",
   "composer.stash",
+  "composer.send",
   "composer.sendAlternate",
   "composer.sendBackground",
   "composer.sendAndNewThread",
@@ -119,8 +126,13 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "usage.period.week",
   "usage.period.month",
   "usage.period.quarter",
+  "announce.toggle",
+  "companion.toggle",
+  "companion.overview",
+  "board.open",
   ...MODEL_PICKER_KEYBINDING_COMMANDS,
   ...THREAD_KEYBINDING_COMMANDS,
+  ...REQUEST_KEYBINDING_COMMANDS,
 ] as const;
 
 export const SCRIPT_RUN_COMMAND_PATTERN = Schema.TemplateLiteral([

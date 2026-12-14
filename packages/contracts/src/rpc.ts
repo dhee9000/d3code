@@ -189,6 +189,7 @@ import {
   VcsStatusSubscriptionInput,
   VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
+  TextGenerationError,
 } from "./git.ts";
 import {
   ReviewBranchCommitsInput,
@@ -200,6 +201,21 @@ import {
   ReviewDiffPreviewResult,
 } from "./review.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
+import {
+  Bot,
+  BotError,
+  BotIdInput,
+  BotListResult,
+  BotOpenChatInput,
+  BotOpenChatResult,
+  BotSaveInput,
+} from "./bots.ts";
+import {
+  ThreadStatusSummaryError,
+  ThreadStatusSummaryInput,
+  ThreadStatusSummaryResult,
+} from "./threadStatusSummary.ts";
+import { ThreadBoardError, ThreadBoardFrame } from "./threadBoard.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -628,6 +644,13 @@ export const WS_METHODS = {
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
+  serverThreadStatusSummary: "server.threadStatusSummary",
+  serverSubscribeThreadStatusSummary: "server.subscribeThreadStatusSummary",
+  serverSubscribeThreadBoard: "server.subscribeThreadBoard",
+  botsList: "bots.list",
+  botsSave: "bots.save",
+  botsDelete: "bots.delete",
+  botsOpenChat: "bots.openChat",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
@@ -803,6 +826,56 @@ const WsServerRemoveKeybindingRpc = Rpc.make(WS_METHODS.serverRemoveKeybinding, 
   payload: ServerRemoveKeybindingInput,
   success: ServerRemoveKeybindingResult,
   error: Schema.Union([KeybindingsConfigError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsListRpc = Rpc.make(WS_METHODS.botsList, {
+  payload: Schema.Struct({}),
+  success: BotListResult,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsSaveRpc = Rpc.make(WS_METHODS.botsSave, {
+  payload: BotSaveInput,
+  success: Bot,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsDeleteRpc = Rpc.make(WS_METHODS.botsDelete, {
+  payload: BotIdInput,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
+});
+
+const WsBotsOpenChatRpc = Rpc.make(WS_METHODS.botsOpenChat, {
+  payload: BotOpenChatInput,
+  success: BotOpenChatResult,
+  error: Schema.Union([BotError, EnvironmentAuthorizationError]),
+});
+
+const WsServerThreadStatusSummaryRpc = Rpc.make(WS_METHODS.serverThreadStatusSummary, {
+  payload: ThreadStatusSummaryInput,
+  success: ThreadStatusSummaryResult,
+  error: Schema.Union([
+    ThreadStatusSummaryError,
+    TextGenerationError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+
+const WsServerSubscribeThreadStatusSummaryRpc = Rpc.make(
+  WS_METHODS.serverSubscribeThreadStatusSummary,
+  {
+    payload: ThreadStatusSummaryInput,
+    success: ThreadStatusSummaryResult,
+    error: Schema.Union([ThreadStatusSummaryError, EnvironmentAuthorizationError]),
+    stream: true,
+  },
+);
+
+const WsServerSubscribeThreadBoardRpc = Rpc.make(WS_METHODS.serverSubscribeThreadBoard, {
+  payload: Schema.Struct({}),
+  success: ThreadBoardFrame,
+  error: Schema.Union([ThreadBoardError, EnvironmentAuthorizationError]),
+  stream: true,
 });
 
 const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
@@ -2725,6 +2798,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
+  WsServerThreadStatusSummaryRpc,
+  WsServerSubscribeThreadStatusSummaryRpc,
+  WsServerSubscribeThreadBoardRpc,
+  WsBotsListRpc,
+  WsBotsSaveRpc,
+  WsBotsDeleteRpc,
+  WsBotsOpenChatRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
   WsServerUpdateProviderRpc,

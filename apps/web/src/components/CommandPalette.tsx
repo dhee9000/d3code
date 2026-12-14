@@ -5,6 +5,8 @@ import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
+import { toggleCompanionMode } from "../companion/companionMode";
+import { cycleCompanionScene } from "./companion/ScenePicker";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -65,6 +67,7 @@ import {
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
+  KanbanIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
@@ -2032,6 +2035,53 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:bots",
+    searchTerms: ["bots", "bot", "persona", "agent", "memory", "routine", "assistant"],
+    title: gt`Open bots`,
+    icon: <BotIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/bots" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:board",
+    searchTerms: ["board", "kanban", "columns", "status", "review", "jev", "threads"],
+    title: gt`Open board`,
+    icon: <KanbanIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "board.open",
+    run: async () => {
+      await navigate({ to: "/board" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:scene",
+    searchTerms: ["scene", "backdrop", "theme", "companion", "board", "animation", "screensaver"],
+    title: gt`Switch companion scene`,
+    icon: <PaletteIcon className={ITEM_ICON_CLASS} />,
+    keepOpen: true,
+    run: async () => {
+      cycleCompanionScene();
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:companion",
+    searchTerms: ["companion", "status", "board", "controller", "gamepad", "away", "distance"],
+    title: gt`Toggle companion view`,
+    icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "companion.toggle",
+    run: async () => {
+      toggleCompanionMode();
+    },
+  });
 
   actionItems.push({
     kind: "action",

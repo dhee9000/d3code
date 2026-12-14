@@ -1,3 +1,4 @@
+import { toOfficialLinkScheme } from "@t3tools/shared/appFlavor";
 import { createClerkBridge } from "@clerk/electron";
 import * as NodeURL from "node:url";
 import { storage } from "@clerk/electron/storage";
@@ -26,6 +27,7 @@ import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopUserData from "./DesktopUserData.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import { desktopFlavor } from "./DesktopFlavor.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 
 declare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;
@@ -105,6 +107,18 @@ const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
 );
 
 function createDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean) {
+  // Clerk claims its renderer scheme for links. A flavor's pages are on `t3code` as well, and
+  // claiming that would take the official app's links; a flavor's own links use its own scheme.
+  if (desktopFlavor.official) return makeDesktopClerkBridge(tokenDirectory, isDevelopment);
+  const bridge = ElectronApp.withoutClaimingUrlSchemes(() =>
+    makeDesktopClerkBridge(tokenDirectory, isDevelopment),
+  );
+  // Earlier flavor builds claimed it on every launch, and the claim outlives them.
+  ElectronApp.releaseUrlScheme(ElectronProtocol.getDesktopScheme(isDevelopment));
+  return bridge;
+}
+
+function makeDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean) {
   return createClerkBridge({
     storage: storage({ path: tokenDirectory }),
     manageSingleInstanceLock: false,
@@ -153,7 +167,10 @@ export const make = Effect.gen(function* () {
   yield* electronApp.on(
     "second-instance",
     (_event: unknown, argv: readonly string[], _cwd?: string, additionalData?: unknown) => {
-      handleSecondInstance(argv, additionalData);
+      handleSecondInstance(
+        argv.map((argument) => toOfficialLinkScheme(argument)),
+        additionalData,
+      );
     },
   );
   // macOS hands a launch link to open-url, which can fire before configure runs.
@@ -163,7 +180,7 @@ export const make = Effect.gen(function* () {
     return true;
   };
   yield* electronApp.on("open-url", (event: { preventDefault: () => void }, url: string) => {
-    if (handleOpenUrl(url)) event.preventDefault();
+    if (handleOpenUrl(toOfficialLinkScheme(url))) event.preventDefault();
   });
 
   yield* Effect.acquireRelease(
@@ -320,7 +337,9 @@ export const make = Effect.gen(function* () {
         return true;
       };
       const args = yield* HostProcess.Arguments;
-      args.some((value) => startProviderAuthHandoff(value) || openAppLink(value));
+      args
+        .map((value) => toOfficialLinkScheme(value))
+        .some((value) => startProviderAuthHandoff(value) || openAppLink(value));
       const openWebLink = (url: string) => {
         if (!DesktopWebLinks.isWebLink(url)) return false;
         void runPromise(webLinks.receive(url));

@@ -19,6 +19,7 @@ import {
   ForwardCompatibleNullable,
   CliArgsString,
   ForwardCompatibleOptional,
+  NonNegativeInt,
   OmittedWhenNull,
   ProjectId,
   ThreadId,
@@ -36,7 +37,7 @@ import {
   ThreadEnvMode,
   WorktreeSubmodules,
 } from "./environment.ts";
-import { KeybindingShortcut } from "./keybindings.ts";
+import { KeybindingCommand, KeybindingShortcut } from "./keybindings.ts";
 import {
   CustomModelSetting,
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -430,6 +431,84 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
+/**
+ * One controller input and what it runs. `press` fires on release of a short press; `hold` fires
+ * once the input has been down for the hold threshold. A `press`-only binding passes the whole
+ * press through (down and up), so commands with their own hold logic, like dictation, keep it.
+ */
+export const GamepadBinding = Schema.Struct({
+  button: NonNegativeInt,
+  /** Set when the input is an axis pushed one way; `button` is then the axis index. Some pads report their D-pad this way. */
+  axis: Schema.optional(Schema.Literals(["negative", "positive"])),
+  /** A second input that must be down too. Either may go down first; only `press` applies, and it fires at once. */
+  chord: Schema.optional(
+    Schema.Struct({
+      button: NonNegativeInt,
+      axis: Schema.optional(Schema.Literals(["negative", "positive"])),
+    }),
+  ),
+  press: Schema.optional(KeybindingCommand),
+  hold: Schema.optional(KeybindingCommand),
+});
+export type GamepadBinding = typeof GamepadBinding.Type;
+export const GamepadBindings = Schema.Array(GamepadBinding);
+export type GamepadBindings = typeof GamepadBindings.Type;
+
+// Standard Gamepad API mapping: 0-3 face buttons (south, east, west, north), 4-5 shoulders,
+// 8-9 select/start, 12-15 D-pad up/down/left/right.
+export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = [
+  { button: 0, press: "request.accept" },
+  { button: 1, press: "request.decline", hold: "thread.stop" },
+  { button: 2, press: "composer.dictation" },
+  { button: 3, press: "thread.readStatus", hold: "modelPicker.toggle" },
+  { button: 4, press: "thread.previousAttention" },
+  { button: 5, press: "thread.nextAttention" },
+  { button: 8, press: "announce.toggle", hold: "companion.toggle" },
+  { button: 9, press: "composer.send", hold: "commandPalette.toggle" },
+  { button: 12, press: "thread.previous" },
+  { button: 13, press: "thread.next" },
+  { button: 14, press: "navigation.back" },
+  { button: 15, press: "navigation.forward" },
+  // Small pads report their D-pad as the left stick.
+  { button: 1, axis: "negative", press: "thread.previous" },
+  { button: 1, axis: "positive", press: "thread.next" },
+  { button: 0, axis: "negative", press: "navigation.back" },
+  { button: 0, axis: "positive", press: "navigation.forward" },
+  { button: 9, chord: { button: 4 }, press: "chat.new" },
+  { button: 9, chord: { button: 5 }, press: "composer.sendAndNextThread" },
+  { button: 5, chord: { button: 4 }, press: "companion.overview" },
+];
+
+export const SpeechOutputRate = Schema.Number.check(
+  Schema.isFinite(),
+  Schema.isGreaterThanOrEqualTo(0.5),
+  Schema.isLessThanOrEqualTo(2),
+);
+export type SpeechOutputRate = typeof SpeechOutputRate.Type;
+
+// `server` speaks through the read-aloud environment and voice; `system` uses the browser's voices.
+export const SpeechOutputEngine = Schema.Literals(["system", "server"]);
+
+export const CompanionScene = Schema.Literals([
+  "blueprint",
+  "rainfall",
+  "tidepool",
+  "campfire",
+  "still",
+]);
+export type CompanionScene = typeof CompanionScene.Type;
+
+/** How the board groups its threads into columns. */
+export const BoardView = Schema.Literals([
+  "status",
+  "activity",
+  "language",
+  "domain",
+  "crew",
+  "freshness",
+]);
+export type BoardView = typeof BoardView.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -651,6 +730,27 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  gamepadEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  gamepadBindings: GamepadBindings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_GAMEPAD_BINDINGS)),
+  ),
+  // Bindings changed for a recognized controller, by profile id. `gamepadBindings` serves the rest.
+  gamepadProfileBindings: Schema.Record(Schema.String, GamepadBindings).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  // Which controller preset to use: a profile id, "generic", or "auto" to go by the controller's name.
+  gamepadProfile: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
+  speechOutputRate: SpeechOutputRate.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
+  // A browser voice name, or empty for the system default.
+  speechOutputVoice: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  speechOutputEngine: SpeechOutputEngine.pipe(Schema.withDecodingDefault(Effect.succeed("system"))),
+  // Speak attention changes (needs approval, finished, failed) for threads as they happen.
+  announceAttentionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // The moving backdrop of the companion view and the board on this device.
+  companionScene: CompanionScene.pipe(Schema.withDecodingDefault(Effect.succeed("blueprint"))),
+  // Minutes without input before the companion view shows its idle screen; 0 never does.
+  companionIdleMinutes: Schema.Number.pipe(Schema.withDecodingDefault(Effect.succeed(5))),
+  boardView: BoardView.pipe(Schema.withDecodingDefault(Effect.succeed("status"))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 export type ClientSettingsPatch = Partial<ClientSettings>;
@@ -1495,6 +1595,8 @@ export const ServerSettings = Schema.Struct({
       Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
     ),
   ),
+  /** TypeSafe's Jev decision model, which places finished threads on the board. */
+  jevApiKey: SettingsSecretValue.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),
@@ -2248,6 +2350,7 @@ export const ServerSettingsPatch = Schema.Struct({
       elevenlabs: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
+  jevApiKey: Schema.optionalKey(SettingsSecretValue),
   speechModelId: Schema.optionalKey(Schema.String),
   speechAcceleration: Schema.optionalKey(SpeechAcceleration),
   speechModelUnloadTimeout: Schema.optionalKey(SpeechModelUnloadTimeout),

@@ -36,6 +36,7 @@ import {
 import { secretRequestPageUrl } from "./secretRequest.ts";
 import { hasOnlyPairedSurrogates } from "./threadMetadataMcp.ts";
 import { LastThreadTitleRegeneration, ThreadTitleRegeneration } from "./threadTitle.ts";
+import { ThreadStatusSummaryResult } from "./threadStatusSummary.ts";
 import {
   ThreadGroup,
   OrchestrationV2Actor,
@@ -517,6 +518,15 @@ export const OrchestratorMcpThreadReadInput = Schema.Struct({
   }),
 });
 export type OrchestratorMcpThreadReadInput = typeof OrchestratorMcpThreadReadInput.Type;
+
+export const OrchestratorMcpThreadStatusInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
+  threadId: ThreadId,
+});
+export type OrchestratorMcpThreadStatusInput = typeof OrchestratorMcpThreadStatusInput.Type;
+
+export const OrchestratorMcpThreadStatusResult = ThreadStatusSummaryResult;
+export type OrchestratorMcpThreadStatusResult = typeof OrchestratorMcpThreadStatusResult.Type;
 
 export const OrchestratorMcpThreadDetail = Schema.Struct({
   threadId: ThreadId,
