@@ -225,7 +225,7 @@ export function CompanionSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="companion-view" title={gt`Companion view`}>
+      <SettingsSection title={gt`Companion view`}>
         <SettingsRow
           {...setting("companion-view")}
           description={gt`Shows the open thread's status, and the other threads that want you, large enough to read from across the room. Controller buttons and shortcuts keep working on the open thread.`}
@@ -249,7 +249,7 @@ export function CompanionSettingsPanel() {
           control={<IdleTimeoutSelect />}
         />
       </SettingsSection>
-      <SettingsSection id="companion-board" title={gt({ context: "the board of threads" })`Board`}>
+      <SettingsSection title={gt({ context: "the board of threads" })`Board`}>
         <SettingsRow
           {...setting("companion-board-open")}
           description={gt`Every open thread as a card in one of five columns, from not started to done.`}
@@ -262,7 +262,7 @@ export function CompanionSettingsPanel() {
         />
         <JevKeySetting />
       </SettingsSection>
-      <SettingsSection id="companion-controller" title={gt`Game controller`}>
+      <SettingsSection title={gt`Game controller`}>
         <SettingsRow
           {...setting("companion-controller")}
           description={gt`Use a Bluetooth game controller as a second keyboard. Each button runs a command while this window is in front.`}
@@ -401,7 +401,7 @@ export function CompanionSettingsPanel() {
           </div>
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection id="companion-speech" title={gt`Spoken status`}>
+      <SettingsSection title={gt`Spoken status`}>
         <SettingsRow
           {...setting("companion-speech")}
           description={gt`Read a thread's status aloud on demand, and announce threads that need you as it happens.`}

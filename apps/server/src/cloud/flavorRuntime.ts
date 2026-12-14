@@ -68,7 +68,8 @@ const pinFlavorServicePort = Effect.fn("cloud.flavor_runtime.pin_port")(function
   readonly path: Path.Path;
 }) {
   const envPath = input.path.join(input.baseDir, SERVICE_ENV_FILE);
-  const contents = yield* input.fs.readFileString(envPath).pipe(Effect.orElseSucceed(() => ""));
+  // Only a missing file is empty: any other failed read would overwrite the user's settings.
+  const contents = (yield* input.fs.exists(envPath)) ? yield* input.fs.readFileString(envPath) : "";
   if (NodeUtil.parseEnv(contents).T3CODE_PORT !== undefined) return;
   const separator = contents === "" || contents.endsWith("\n") ? "" : "\n";
   yield* input.fs.makeDirectory(input.baseDir, { recursive: true });
@@ -120,17 +121,22 @@ export const installFlavorRuntime = Effect.fn("cloud.flavor_runtime.install")(fu
       entryPath: path.join(stagingDir, path.basename(paths.entryPath)),
       sentinelPath: path.join(stagingDir, path.basename(paths.sentinelPath)),
     };
+    const writing = Effect.mapError(failed("writing the service runtime"));
+    // Checked where it is staged, so a runtime that fails leaves the working one in place.
     yield* Effect.gen(function* () {
-      yield* fs.writeFileString(staged.entryPath, script, { mode: 0o755 });
-      yield* fs.writeFileString(staged.sentinelPath, `${input.version}\n`);
-      yield* fs.remove(paths.versionDir, { recursive: true, force: true });
-      yield* fs.rename(stagingDir, paths.versionDir);
+      yield* fs.writeFileString(staged.entryPath, script, { mode: 0o755 }).pipe(writing);
+      yield* input.validate(staged);
+      yield* Effect.gen(function* () {
+        yield* fs.writeFileString(staged.sentinelPath, `${input.version}\n`);
+        yield* fs.remove(paths.versionDir, { recursive: true, force: true });
+        yield* fs.rename(stagingDir, paths.versionDir);
+      }).pipe(writing);
     }).pipe(
-      Effect.mapError(failed("writing the service runtime")),
       Effect.ensuring(fs.remove(stagingDir, { recursive: true, force: true }).pipe(Effect.ignore)),
     );
+  } else {
+    yield* input.validate(paths);
   }
-  yield* input.validate(paths);
   yield* pinFlavorServicePort({ baseDir: input.baseDir, flavor, fs, path }).pipe(
     Effect.mapError(failed("pinning the service port")),
   );

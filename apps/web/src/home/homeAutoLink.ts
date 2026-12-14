@@ -229,6 +229,8 @@ function linkWhatIsReady(plan: HomeLinkPlan): void {
   for (const target of plan.targets) {
     const key = `${home.environmentId}\n${target.environmentId}`;
     if (target.skip !== null || attempted.has(key)) continue;
+    // Addresses arrive after the connection does; an attempt without one fails for the session.
+    if (target.urls.length === 0 && target.sameMachineUrls.length === 0) continue;
     attempted.add(key);
     void link(home, target);
   }

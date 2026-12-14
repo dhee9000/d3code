@@ -328,7 +328,7 @@ export function BoardCard({
         </Menu>
       </div>
 
-      {composing ? (
+      {composing && canOperate ? (
         <BoardCardComposer
           row={row}
           send={actions.send}

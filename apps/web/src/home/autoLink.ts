@@ -53,11 +53,11 @@ export function autoLinkSkip(input: {
   if (!home.offersLinks) return "home_links_off";
   if (home.links === null) return "links_unknown";
   if (home.links.has(target.environmentId)) return "linked";
-  if (!input.enabled) return "off";
-  if (input.excluded) return "excluded";
   if (!home.writable) return "home_no_access";
   if (!target.connected) return "not_connected";
   if (!target.writable) return "no_access";
+  if (!input.enabled) return "off";
+  if (input.excluded) return "excluded";
   return null;
 }
 

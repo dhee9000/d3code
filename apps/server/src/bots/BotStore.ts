@@ -80,23 +80,27 @@ export const layer = Layer.effect(
     const writes = yield* Semaphore.make(1);
     // Every turn of every thread asks whether it belongs to a bot; the files change rarely.
     let cache: ReadonlyArray<Bot> | null = null;
+    // A read that began before a write must not put what it read back into the cache.
+    let generation = 0;
 
     const filePath = (id: BotId) => path.join(directory, `${id}.json`);
 
     const load = Effect.fn("BotStore.load")(
       function* () {
         if (cache !== null) return cache;
-        if (!(yield* fs.exists(directory))) return (cache = []);
+        const started = generation;
         const bots: Array<Bot> = [];
+        if (!(yield* fs.exists(directory))) return started === generation ? (cache = bots) : bots;
         for (const name of yield* fs.readDirectory(directory)) {
           if (!name.endsWith(".json")) continue;
           const text = yield* fs.readFileString(path.join(directory, name)).pipe(Effect.option);
           const bot = Option.flatMap(text, decodeBot);
-          if (Option.isSome(bot)) bots.push(bot.value);
+          // Saves and deletes find a bot's file by its id, so a file under another name is not one.
+          if (Option.isSome(bot) && name === `${bot.value.id}.json`) bots.push(bot.value);
           else yield* Effect.logWarning("Skipped an unreadable bot file.", { name });
         }
         bots.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-        return (cache = bots);
+        return started === generation ? (cache = bots) : bots;
       },
       Effect.catch(storage("Could not read the bots.")),
     );
@@ -119,6 +123,7 @@ export const layer = Layer.effect(
         Effect.provideService(HostProcess.Platform, platform),
         Effect.catch(storage("Could not save the bot.")),
       );
+      generation += 1;
       cache = null;
       return bot;
     });
@@ -160,6 +165,7 @@ export const layer = Layer.effect(
         yield* fs
           .remove(filePath(id), { force: true })
           .pipe(Effect.catch(storage("Could not delete the bot.")));
+        generation += 1;
         cache = null;
       }, writes.withPermits(1)),
       forThread: Effect.fn("BotStore.forThread")(function* (threadId) {
