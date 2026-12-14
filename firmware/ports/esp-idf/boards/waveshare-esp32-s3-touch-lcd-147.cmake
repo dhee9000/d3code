@@ -1,0 +1,6 @@
+set(GADGET_IDF_TARGET esp32s3)
+set(GADGET_SDKCONFIG sdkconfig.flash-16mb sdkconfig.psram-octal)
+set(GADGET_PANEL jd9853)
+set(GADGET_TOUCH axs5106)
+set(GADGET_POWER adc_battery)
+set(GADGET_DRIVERS i2c)

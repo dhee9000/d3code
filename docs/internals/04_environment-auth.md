@@ -50,6 +50,14 @@ model.
   RPC, WebSocket, or MCP route can accept one. Closing, replacing, or archiving the share revokes
   every token. Guest routes also require T3 Connect to still serve the link's hostname (never rely
   on the request `Host` header alone).
+- **Companion gadgets are not sessions.** A gadget trades a one-time code from someone holding
+  `access:write` and `orchestration:operate` for a token that only `/api/gadget/ws` accepts;
+  [GadgetStore](../../apps/server/src/gadget/GadgetStore.ts) keeps its hash outside `SessionStore`,
+  so no RPC, HTTP or MCP route can take one. What a gadget may do is its own permissions and
+  followed projects, read again on every command. The messages in
+  [`gadget.ts`](../../packages/contracts/src/gadget.ts) are implemented a second time in C under
+  `firmware/`: after changing one, run `node scripts/gadget-protocol-gen.ts` and change the firmware
+  to match.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or
