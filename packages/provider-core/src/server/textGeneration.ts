@@ -1,6 +1,7 @@
 import type {
   BranchNamingOptions,
   ChatAttachment,
+  CompanionDisplay,
   ModelSelection,
   ProjectId,
   PullRequestReviewGuide,
@@ -127,6 +128,8 @@ export interface ThreadStatusSummaryGenerationInput {
 
 export interface ThreadStatusSummaryGenerationResult {
   summary: string;
+  /** Absent when the model gave no display that fits the catalog. */
+  display?: CompanionDisplay | undefined;
 }
 
 export interface TranscriptionPostProcessingInput {

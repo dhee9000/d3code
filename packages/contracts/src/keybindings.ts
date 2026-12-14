@@ -129,6 +129,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "announce.toggle",
   "companion.toggle",
   "companion.overview",
+  "board.open",
   ...MODEL_PICKER_KEYBINDING_COMMANDS,
   ...THREAD_KEYBINDING_COMMANDS,
   ...REQUEST_KEYBINDING_COMMANDS,

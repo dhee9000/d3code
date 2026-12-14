@@ -30,6 +30,7 @@ import {
   createEnvironmentCommand,
   type QueryAnswerHandler,
 } from "./runtime.ts";
+import { applyThreadBoardFrame, EMPTY_THREAD_BOARD } from "./threadBoard.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -188,6 +189,17 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         label: "environment-data:orchestration-v2:status-summary",
         tag: WS_METHODS.serverSubscribeThreadStatusSummary,
         idleTtlMs: 0,
+      }),
+      // Every open thread's column. The server places finished turns only while a board is open.
+      threadBoard: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+        label: "environment-data:orchestration-v2:thread-board",
+        tag: WS_METHODS.serverSubscribeThreadBoard,
+        idleTtlMs: 0,
+        transform: (frames) =>
+          frames.pipe(
+            Stream.scan(() => EMPTY_THREAD_BOARD, applyThreadBoardFrame),
+            Stream.filter((view) => view !== EMPTY_THREAD_BOARD),
+          ),
       }),
     },
     turnDiff: createEnvironmentRpcQueryAtomFamily(runtime, {

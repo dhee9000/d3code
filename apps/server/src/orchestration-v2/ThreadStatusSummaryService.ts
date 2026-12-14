@@ -1,20 +1,16 @@
 import {
-  type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type TextGenerationError,
-  type ThreadId,
   type ThreadStatusPhase,
-  ThreadStatusSummaryError,
+  type ThreadStatusSummaryError,
   type ThreadStatusSummaryResult,
 } from "@t3tools/contracts";
 import { formatThreadTitleContext } from "@t3tools/provider-core/server/threadTitleContext";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -22,11 +18,9 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import * as ServerSettings from "../serverSettings.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
-import * as EventSink from "./EventSink.ts";
-import * as ProjectStore from "./ProjectStore.ts";
-import * as ThreadManagementService from "./ThreadManagementService.ts";
+import * as ThreadStatusSource from "./ThreadStatusSource.ts";
 
 /**
  * A short spoken-register account of what a thread is doing and what it needs, for a reader who
@@ -35,16 +29,20 @@ import * as ThreadManagementService from "./ThreadManagementService.ts";
 export class ThreadStatusSummaryService extends Context.Service<
   ThreadStatusSummaryService,
   {
-    /** Answers from the running summary while it still describes the thread; otherwise asks the model. */
+    /**
+     * Answers from the running summary while it still describes the thread; otherwise asks the
+     * model. A target naming a linked environment is read over that link and summarized here.
+     */
     readonly summarize: (
-      threadId: ThreadId,
+      target: ThreadStatusSource.ThreadStatusTarget,
     ) => Effect.Effect<ThreadStatusSummaryResult, ThreadStatusSummaryError | TextGenerationError>;
     /**
-     * The thread's running summary, then each replacement. The model is only asked while a
-     * subscriber holds this open, so a server nobody watches makes no calls.
+     * The thread's running summary, then each replacement. The model is only asked, and a linked
+     * environment only read, while a subscriber holds this open. A linked thread that cannot be
+     * read stays silent until it can.
      */
     readonly watch: (
-      threadId: ThreadId,
+      target: ThreadStatusSource.ThreadStatusTarget,
     ) => Stream.Stream<ThreadStatusSummaryResult, ThreadStatusSummaryError>;
   }
 >()("t3/orchestration-v2/ThreadStatusSummaryService") {}
@@ -58,9 +56,6 @@ const PROGRESS_REFRESH_INTERVAL_MS = 90_000;
 /** Each call spawns a provider CLI; a board opening on many threads must not start them all at once. */
 const MAX_CONCURRENT_GENERATIONS = 2;
 const MAX_REMEMBERED_THREADS = 256;
-
-// Enough recent rows to hold the pending request and the last exchanges without paging a long thread.
-const SNAPSHOT_ROW_LIMIT = 60;
 
 export function resolveThreadStatusPhase(
   shell: Pick<
@@ -200,6 +195,8 @@ interface ThreadEntry {
   progressed: boolean;
   lastRunKey: string | undefined;
   lastRequestKey: string | undefined;
+  /** Watching began before the source could be read, so its first connection is a boundary. */
+  awaitingSource: boolean;
   watcher: Scope.Closeable | undefined;
   readonly lock: Semaphore.Semaphore;
   readonly wake: Queue.Queue<void>;
@@ -207,19 +204,26 @@ interface ThreadEntry {
 }
 
 const make = Effect.gen(function* () {
-  const threads = yield* ThreadManagementService.ThreadManagementService;
-  const projects = yield* ProjectStore.ProjectStoreV2;
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const local = yield* ThreadStatusSource.makeLocal;
+  const linked = yield* ThreadStatusSource.makeLinked;
+  const ownEnvironmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
   const textGeneration = yield* TextGeneration.TextGeneration;
-  const fileSystem = yield* FileSystem.FileSystem;
-  const eventSink = yield* EventSink.EventSinkV2;
   const layerScope = yield* Effect.scope;
   const generations = yield* Semaphore.make(MAX_CONCURRENT_GENERATIONS);
   // In memory only: a restart forgets every summary and the next reader pays for a new one.
-  const entries = new Map<ThreadId, ThreadEntry>();
+  const entries = new Map<string, ThreadEntry>();
 
-  const entryFor = Effect.fnUntraced(function* (threadId: ThreadId) {
-    const existing = entries.get(threadId);
+  const sourceFor = (target: ThreadStatusSource.ThreadStatusTarget) =>
+    target.environmentId === undefined || target.environmentId === ownEnvironmentId
+      ? local
+      : linked;
+  // Thread ids are only unique within the environment that owns them.
+  const keyOf = (target: ThreadStatusSource.ThreadStatusTarget) =>
+    `${sourceFor(target) === local ? "" : target.environmentId}\u0000${target.threadId}`;
+
+  const entryFor = Effect.fnUntraced(function* (target: ThreadStatusSource.ThreadStatusTarget) {
+    const key = keyOf(target);
+    const existing = entries.get(key);
     if (existing !== undefined) return existing;
     const entry: ThreadEntry = {
       latest: undefined,
@@ -228,102 +232,63 @@ const make = Effect.gen(function* () {
       progressed: false,
       lastRunKey: undefined,
       lastRequestKey: undefined,
+      awaitingSource: false,
       watcher: undefined,
       lock: yield* Semaphore.make(1),
       wake: yield* Queue.sliding<void>(1),
       subscribers: new Set(),
     };
-    const raced = entries.get(threadId);
+    const raced = entries.get(key);
     if (raced !== undefined) return raced;
-    entries.set(threadId, entry);
+    entries.set(key, entry);
     if (entries.size > MAX_REMEMBERED_THREADS) {
-      for (const [candidateId, candidate] of entries) {
+      for (const [candidateKey, candidate] of entries) {
         if (candidate === entry || candidate.subscribers.size > 0) continue;
-        entries.delete(candidateId);
+        entries.delete(candidateKey);
         break;
       }
     }
     return entry;
   });
 
-  const loadShell = Effect.fn("ThreadStatusSummaryService.loadShell")(function* (
-    threadId: ThreadId,
-  ) {
-    const shell = yield* threads.getThreadShell(threadId).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ThreadStatusSummaryError({
-            threadId,
-            message: "Failed to load the thread.",
-            cause,
-          }),
-      ),
-    );
-    if (shell === null || shell.deletedAt !== null) {
-      return yield* new ThreadStatusSummaryError({
-        threadId,
-        message: "This thread is no longer available.",
-      });
-    }
-    return shell;
-  });
-
-  const generate = Effect.fn("ThreadStatusSummaryService.generate")(function* (
-    shell: OrchestrationV2ThreadShell,
-  ) {
-    const threadId = shell.id;
-    const failed = (message: string) => (cause: unknown) =>
-      new ThreadStatusSummaryError({ threadId, message, cause });
-    const project = yield* projects
-      .get(shell.projectId)
-      .pipe(Effect.mapError(failed("Failed to load the thread's project.")));
-    if (Option.isNone(project)) {
-      return yield* new ThreadStatusSummaryError({
-        threadId,
-        message: "This thread's project no longer exists.",
-      });
-    }
-    const { projection } = yield* threads
-      .getThreadSnapshotWindow(threadId, { rowLimit: SNAPSHOT_ROW_LIMIT })
-      .pipe(Effect.mapError(failed("Failed to load the thread's recent activity.")));
-    const settings = resolveProjectSettings(
-      yield* serverSettings.getSettings.pipe(
-        Effect.mapError(failed("Could not read the text generation model settings.")),
-      ),
-      shell.projectId,
-    ).settings;
+  const generate = Effect.fn("ThreadStatusSummaryService.generate")(function* ({
+    shell,
+    context,
+  }: ThreadStatusSource.ThreadStatusSnapshot) {
+    const { projection, cwd, modelSelection, projectId } = yield* context;
     const phase = resolveThreadStatusPhase(shell);
     const pendingRequest = describePendingRequest(projection);
-    // Storage cleanup removes worktrees but keeps the path; CLIs cannot spawn in a missing cwd.
-    const worktreePath = shell.worktreePath;
-    const worktreeExists =
-      worktreePath !== null &&
-      (yield* fileSystem.exists(worktreePath).pipe(Effect.orElseSucceed(() => false)));
     const generated = yield* textGeneration.generateThreadStatusSummary({
-      cwd: worktreeExists ? worktreePath : project.value.workspaceRoot,
+      cwd,
       title: shell.title,
       statusLabel: STATUS_LABELS[phase],
       pendingRequest,
       lastError: shell.lastError ?? undefined,
       conversation: formatThreadTitleContext(projection.messages).message,
-      modelSelection: settings.textGenerationModelSelection,
-      projectId: shell.projectId,
+      modelSelection,
+      ...(projectId === undefined ? {} : { projectId }),
     });
     return {
-      threadId,
+      threadId: shell.id,
       title: shell.title,
       phase,
       summary: generated.summary,
       ...(pendingRequest === undefined ? {} : { pendingRequest }),
+      ...(generated.display === undefined ? {} : { display: generated.display }),
     } satisfies ThreadStatusSummaryResult;
   });
 
   /** One at a time per thread: a second caller waits, then usually finds the first one's answer. */
-  const refresh = Effect.fn("ThreadStatusSummaryService.refresh")(function* (threadId: ThreadId) {
-    const entry = yield* entryFor(threadId);
+  const refresh = Effect.fn("ThreadStatusSummaryService.refresh")(function* (
+    target: ThreadStatusSource.ThreadStatusTarget,
+    /** A snapshot the caller has just read, used instead of reading the source again. */
+    loaded?: ThreadStatusSource.ThreadStatusSnapshot,
+  ) {
+    const entry = yield* entryFor(target);
     return yield* entry.lock.withPermits(1)(
       Effect.gen(function* () {
-        const shell = yield* loadShell(threadId);
+        const snapshot = loaded ?? (yield* sourceFor(target).load(target));
+        const { shell } = snapshot;
         const now = yield* Clock.currentTimeMillis;
         const remembered = entry.latest;
         if (remembered !== undefined && isThreadStatusSummaryFresh(remembered, shell, now)) {
@@ -332,7 +297,7 @@ const make = Effect.gen(function* () {
         entry.startedAt = now;
         entry.boundaryAt = undefined;
         entry.progressed = false;
-        const result = yield* generations.withPermits(1)(generate(shell));
+        const result = yield* generations.withPermits(1)(generate(snapshot));
         entry.latest = { result, signature: statusSignature(shell), askedAt: now };
         yield* Effect.forEach(entry.subscribers, (queue) => Queue.offer(queue, result), {
           discard: true,
@@ -342,34 +307,29 @@ const make = Effect.gen(function* () {
     );
   });
 
-  // Runs once per stored event of a watched thread, deltas included, so it only flips flags.
-  const noteEvent = Effect.fnUntraced(function* (
+  // Runs once per signal of a watched thread, so it only flips flags.
+  const noteSignal = Effect.fnUntraced(function* (
     entry: ThreadEntry,
-    { event }: OrchestrationV2StoredEvent,
+    signal: ThreadStatusSource.ThreadStatusSignal,
   ) {
-    let boundary = false;
-    switch (event.type) {
-      case "run.created":
-      case "run.updated": {
-        const key = `${event.payload.id}\u0000${event.payload.status}`;
-        boundary = key !== entry.lastRunKey;
-        entry.lastRunKey = key;
+    let boundary: boolean;
+    switch (signal.kind) {
+      case "run":
+        boundary = signal.key !== entry.lastRunKey;
+        entry.lastRunKey = signal.key;
         break;
-      }
-      case "runtime-request.updated": {
-        if (event.payload.kind === "auth_refresh") return;
-        const key = `${event.payload.id}\u0000${event.payload.status}`;
-        boundary = key !== entry.lastRequestKey;
-        entry.lastRequestKey = key;
+      case "request":
+        boundary = signal.key !== entry.lastRequestKey;
+        entry.lastRequestKey = signal.key;
         break;
-      }
-      case "turn-item.updated": {
-        if (event.payload.completedAt === null || entry.progressed) return;
+      case "connected":
+        boundary = signal.missed || entry.awaitingSource;
+        entry.awaitingSource = false;
+        break;
+      case "step":
+        if (entry.progressed) return;
         entry.progressed = true;
         yield* Queue.offer(entry.wake, undefined);
-        return;
-      }
-      default:
         return;
     }
     if (!boundary || entry.boundaryAt !== undefined) return;
@@ -377,32 +337,37 @@ const make = Effect.gen(function* () {
     yield* Queue.offer(entry.wake, undefined);
   });
 
-  const refreshQuietly = (threadId: ThreadId) =>
-    refresh(threadId).pipe(
+  const refreshQuietly = (
+    target: ThreadStatusSource.ThreadStatusTarget,
+    loaded?: ThreadStatusSource.ThreadStatusSnapshot,
+  ) =>
+    refresh(target, loaded).pipe(
       // A failed summary leaves the last one showing; the next boundary tries again.
       Effect.catchCause((cause) =>
-        Effect.logDebug("Could not refresh the thread status summary.", { threadId, cause }),
+        Effect.logDebug("Could not refresh the thread status summary.", { ...target, cause }),
       ),
     );
 
   const runWatcher = Effect.fn("ThreadStatusSummaryService.runWatcher")(function* (
-    threadId: ThreadId,
+    target: ThreadStatusSource.ThreadStatusTarget,
     entry: ThreadEntry,
+    initial: Option.Option<ThreadStatusSource.ThreadStatusSnapshot>,
   ) {
-    const fromSequence = yield* eventSink.latestSequence({ threadId });
-    yield* eventSink.stream({ threadId, afterSequence: fromSequence }).pipe(
-      Stream.runForEach((stored) => noteEvent(entry, stored)),
-      Effect.catchCause((cause) =>
-        Effect.logWarning("Lost the event stream behind a thread status summary.", {
-          threadId,
-          cause,
-        }),
-      ),
-      Effect.forkScoped,
-    );
+    entry.awaitingSource = Option.isNone(initial);
+    yield* sourceFor(target)
+      .events(target)
+      .pipe(
+        Stream.runForEach((signal) => noteSignal(entry, signal)),
+        Effect.forkScoped,
+      );
     const now = yield* Clock.currentTimeMillis;
-    if (entry.startedAt === undefined || now - entry.startedAt >= BOUNDARY_REFRESH_INTERVAL_MS) {
-      yield* refreshQuietly(threadId);
+    if (Option.isNone(initial)) {
+      // Nothing to summarize yet: the source's first connection asks.
+    } else if (
+      entry.startedAt === undefined ||
+      now - entry.startedAt >= BOUNDARY_REFRESH_INTERVAL_MS
+    ) {
+      yield* refreshQuietly(target, initial.value);
     } else {
       // Reopening a board must not ask again for a thread whose last attempt just ran.
       entry.boundaryAt ??= now;
@@ -428,28 +393,42 @@ const make = Effect.gen(function* () {
         // Cleared here too: a refresh that finds the summary fresh, or fails early, asks nothing.
         entry.boundaryAt = undefined;
         entry.progressed = false;
-        yield* refreshQuietly(threadId);
+        yield* refreshQuietly(target);
       }
     }
   });
 
   const subscribe = Effect.fn("ThreadStatusSummaryService.subscribe")(function* (
-    threadId: ThreadId,
+    target: ThreadStatusSource.ThreadStatusTarget,
   ) {
-    const shell = yield* loadShell(threadId);
-    const entry = yield* entryFor(threadId);
+    const source = sourceFor(target);
+    const initial = yield* source.load(target).pipe(
+      Effect.asSome,
+      Effect.catch((error) =>
+        source.waitsWhenAway
+          ? Effect.as(
+              Effect.logDebug("Watching a thread status source that cannot be read yet.", {
+                ...target,
+                message: error.message,
+              }),
+              Option.none<ThreadStatusSource.ThreadStatusSnapshot>(),
+            )
+          : Effect.fail(error),
+      ),
+    );
+    const entry = yield* entryFor(target);
     const queue = yield* Queue.sliding<ThreadStatusSummaryResult>(1);
     yield* Effect.acquireRelease(
       Effect.gen(function* () {
         entry.subscribers.add(queue);
         // An evicted entry with a returning subscriber is remembered again.
-        entries.set(threadId, entry);
+        entries.set(keyOf(target), entry);
         if (entry.watcher !== undefined) return;
         const watcher = yield* Scope.fork(layerScope);
         entry.watcher = watcher;
-        yield* runWatcher(threadId, entry).pipe(
+        yield* runWatcher(target, entry, initial).pipe(
           Effect.catchCause((cause) =>
-            Effect.logWarning("The thread status summary watcher stopped.", { threadId, cause }),
+            Effect.logWarning("The thread status summary watcher stopped.", { ...target, cause }),
           ),
           Scope.provide(watcher),
           Effect.forkIn(watcher),
@@ -465,7 +444,11 @@ const make = Effect.gen(function* () {
         }),
     );
     // A summary from before the last boundary would describe a state the thread has left.
-    if (entry.latest !== undefined && entry.latest.signature === statusSignature(shell)) {
+    if (
+      Option.isSome(initial) &&
+      entry.latest !== undefined &&
+      entry.latest.signature === statusSignature(initial.value.shell)
+    ) {
       yield* Queue.offer(queue, entry.latest.result);
     }
     return Stream.fromQueue(queue);
@@ -473,7 +456,7 @@ const make = Effect.gen(function* () {
 
   return ThreadStatusSummaryService.of({
     summarize: refresh,
-    watch: (threadId) => Stream.unwrap(subscribe(threadId)),
+    watch: (target) => Stream.unwrap(subscribe(target)),
   });
 });
 

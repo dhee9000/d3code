@@ -142,6 +142,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadForceStop: Schema.optionalKey(Schema.Boolean),
   /** Serves `server.subscribeThreadStatusSummary`; show no running summary where it is absent. */
   threadStatusSummaryStream: Schema.optionalKey(Schema.Boolean),
+  /** Serves `server.subscribeThreadBoard`; without it a board places threads by status alone. */
+  threadBoard: Schema.optionalKey(Schema.Boolean),
   /** A D3 Code server: clients send it the work an official server cannot do for its own threads. */
   companionHome: Schema.optionalKey(Schema.Boolean),
   /** Sends `hostPressureUpdated` to config subscribers that ask for it. */

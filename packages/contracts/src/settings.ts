@@ -486,6 +486,29 @@ export const SpeechOutputRate = Schema.Number.check(
 );
 export type SpeechOutputRate = typeof SpeechOutputRate.Type;
 
+// `server` speaks through the read-aloud environment and voice; `system` uses the browser's voices.
+export const SpeechOutputEngine = Schema.Literals(["system", "server"]);
+
+export const CompanionScene = Schema.Literals([
+  "blueprint",
+  "rainfall",
+  "tidepool",
+  "campfire",
+  "still",
+]);
+export type CompanionScene = typeof CompanionScene.Type;
+
+/** How the board groups its threads into columns. */
+export const BoardView = Schema.Literals([
+  "status",
+  "activity",
+  "language",
+  "domain",
+  "crew",
+  "freshness",
+]);
+export type BoardView = typeof BoardView.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -720,8 +743,14 @@ export const ClientSettingsSchema = Schema.Struct({
   speechOutputRate: SpeechOutputRate.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
   // A browser voice name, or empty for the system default.
   speechOutputVoice: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  speechOutputEngine: SpeechOutputEngine.pipe(Schema.withDecodingDefault(Effect.succeed("system"))),
   // Speak attention changes (needs approval, finished, failed) for threads as they happen.
   announceAttentionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // The moving backdrop of the companion view and the board on this device.
+  companionScene: CompanionScene.pipe(Schema.withDecodingDefault(Effect.succeed("blueprint"))),
+  // Minutes without input before the companion view shows its idle screen; 0 never does.
+  companionIdleMinutes: Schema.Number.pipe(Schema.withDecodingDefault(Effect.succeed(5))),
+  boardView: BoardView.pipe(Schema.withDecodingDefault(Effect.succeed("status"))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 export type ClientSettingsPatch = Partial<ClientSettings>;
@@ -1566,6 +1595,8 @@ export const ServerSettings = Schema.Struct({
       Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
     ),
   ),
+  /** TypeSafe's Jev decision model, which places finished threads on the board. */
+  jevApiKey: SettingsSecretValue.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),
@@ -2319,6 +2350,7 @@ export const ServerSettingsPatch = Schema.Struct({
       elevenlabs: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
+  jevApiKey: Schema.optionalKey(SettingsSecretValue),
   speechModelId: Schema.optionalKey(Schema.String),
   speechAcceleration: Schema.optionalKey(SpeechAcceleration),
   speechModelUnloadTimeout: Schema.optionalKey(SpeechModelUnloadTimeout),
