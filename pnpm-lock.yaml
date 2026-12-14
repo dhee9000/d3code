@@ -399,6 +399,7 @@ overrides:
   '@clerk/expo': 4.18.1
   '@clerk/react': 6.20.1
   '@clerk/shared': 4.53.0
+  '@effect/ai-typesafe': 4.2.0
   '@effect/atom-react': 4.2.0
   '@effect/platform-bun': 4.2.0
   '@effect/platform-node': 4.2.0
@@ -1127,6 +1128,9 @@ importers:
       '@cursor/sdk':
         specifier: 1.5.5
         version: 1.5.5(patch_hash=555fbe36fdc91b00f3d97ea9b4815b4b72a60a627e5d338c001ebdf6d2b872f9)(zod@4.6.7)
+      '@effect/ai-typesafe':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(redis@6.2.1)
@@ -4285,6 +4289,11 @@ packages:
     hasBin: true
     peerDependencies:
       e2e: '>=0.22.1 <1'
+
+  '@effect/ai-typesafe@4.2.0':
+    resolution: {integrity: sha512-ja9CTtVc2MYWAAe/+et9eiweYWO5Bs/RA+OkVfF1R6YOFykOq2LijXTRpj89+jmyhWo7V32oO0hHaiB4oG7fyA==}
+    peerDependencies:
+      effect: 4.2.0
 
   '@effect/atom-react@4.2.0':
     resolution: {integrity: sha512-nOax5yBTt7wPDx5D5+IfmIphpLJE6zchpBZy2EMgKG46M9b8o3apcbegSOfL5SNb8xrzHA+fzIfSNiuQTi5nsA==}
@@ -16412,6 +16421,10 @@ snapshots:
     dependencies:
       e2e: 0.24.0(ai@7.0.187(zod@4.6.7))
       playwright-core: 1.64.1
+
+  '@effect/ai-typesafe@4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))':
+    dependencies:
+      effect: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
 
   '@effect/atom-react@4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(react@19.3.0)(scheduler@0.28.0)':
     dependencies:

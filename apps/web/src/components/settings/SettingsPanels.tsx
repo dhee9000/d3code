@@ -568,8 +568,12 @@ export function useSettingsRestore(onRestored?: () => void) {
     settings.gamepadProfile !== DEFAULT_UNIFIED_SETTINGS.gamepadProfile
       ? [gt`Controller buttons`]
       : []),
+    ...(settings.companionIdleMinutes !== DEFAULT_UNIFIED_SETTINGS.companionIdleMinutes
+      ? [gt`Idle screen`]
+      : []),
     ...(settings.speechOutputRate !== DEFAULT_UNIFIED_SETTINGS.speechOutputRate ||
     settings.speechOutputVoice !== DEFAULT_UNIFIED_SETTINGS.speechOutputVoice ||
+    settings.speechOutputEngine !== DEFAULT_UNIFIED_SETTINGS.speechOutputEngine ||
     settings.announceAttentionEnabled !== DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled
       ? [gt`Spoken status`]
       : []),
@@ -767,8 +771,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       gamepadBindings: DEFAULT_UNIFIED_SETTINGS.gamepadBindings,
       gamepadProfileBindings: DEFAULT_UNIFIED_SETTINGS.gamepadProfileBindings,
       gamepadProfile: DEFAULT_UNIFIED_SETTINGS.gamepadProfile,
+      companionIdleMinutes: DEFAULT_UNIFIED_SETTINGS.companionIdleMinutes,
       speechOutputRate: DEFAULT_UNIFIED_SETTINGS.speechOutputRate,
       speechOutputVoice: DEFAULT_UNIFIED_SETTINGS.speechOutputVoice,
+      speechOutputEngine: DEFAULT_UNIFIED_SETTINGS.speechOutputEngine,
       announceAttentionEnabled: DEFAULT_UNIFIED_SETTINGS.announceAttentionEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,

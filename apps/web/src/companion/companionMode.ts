@@ -21,6 +21,8 @@ let enabled = false;
 let view: CompanionView = "thread";
 let focus: string | null = null;
 let guideOpen = false;
+/** When the idle screen took over the board, on the clock event timestamps use; null while it has not. */
+let idleSince: number | null = null;
 let grid: CompanionGrid | null = null;
 const listeners = new Set<() => void>();
 
@@ -38,8 +40,20 @@ function publish(): void {
 export function setCompanionMode(next: boolean): void {
   if (enabled === next) return;
   enabled = next;
+  idleSince = null;
   guideOpen = false;
   publish();
+}
+
+/** Covers the board with the idle screen, or uncovers it as it was left. */
+export function setCompanionIdle(next: boolean): void {
+  if (!enabled || (idleSince !== null) === next) return;
+  idleSince = next ? performance.now() : null;
+  publish();
+}
+
+export function getCompanionIdleSince(): number | null {
+  return idleSince;
 }
 
 export function toggleCompanionMode(): void {
@@ -128,6 +142,14 @@ export function useCompanionMode(): boolean {
   return useSyncExternalStore(
     subscribe,
     () => enabled,
+    () => false,
+  );
+}
+
+export function useCompanionIdle(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => idleSince !== null,
     () => false,
   );
 }

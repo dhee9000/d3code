@@ -1,7 +1,12 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import { limitTitleMessage } from "./threadTitleContext.ts";
-import type { BranchNamingOptions, ChatAttachment } from "@t3tools/contracts";
+import {
+  type BranchNamingOptions,
+  type ChatAttachment,
+  CompanionDisplayMood,
+  CompanionDisplayTone,
+} from "@t3tools/contracts";
 
 import { limitSection } from "./textGenerationUtils.ts";
 import type { ReviewGuideStackLayer } from "./textGeneration.ts";
@@ -560,18 +565,52 @@ export interface ThreadStatusSummaryPromptInput {
   conversation: string;
 }
 
+const EMPTY_STATUS_DISPLAY = { mood: "calm" as const, headline: "", blocks: [] };
+
+/**
+ * What the model fills in for a companion screen. Every block carries every field, because strict
+ * structured output accepts neither optional keys nor unions; `companionDisplayFromModel` turns it
+ * into the wire catalog. A reply that does not fit decodes as empty, so it costs the display and
+ * never the summary.
+ */
+const ThreadStatusDisplayOutput = Schema.Struct({
+  mood: CompanionDisplayMood,
+  headline: Schema.String,
+  blocks: Schema.Array(
+    Schema.Struct({
+      type: Schema.Literals(["steps", "facts", "callout", "choices"]),
+      text: Schema.String,
+      tone: CompanionDisplayTone,
+      items: Schema.Array(Schema.Struct({ label: Schema.String, value: Schema.String })),
+    }),
+  ),
+}).pipe(
+  Schema.catchDecoding(() => Effect.succeedSome(EMPTY_STATUS_DISPLAY)),
+  Schema.withDecodingDefault(Effect.succeed(EMPTY_STATUS_DISPLAY)),
+);
+export type ThreadStatusDisplayOutput = typeof ThreadStatusDisplayOutput.Type;
+
 /** A spoken status line for someone who cannot see the screen; the thread's own words stay out. */
 export function buildThreadStatusSummaryPrompt(input: ThreadStatusSummaryPromptInput) {
   const prompt = [
     "You give a spoken status update about a coding agent's thread to its owner, who is across the room and cannot see the screen.",
-    "Return a JSON object with key: summary.",
-    "Rules:",
+    "Return a JSON object with keys: summary, display.",
+    "Rules for summary:",
     "- One or two short sentences, at most 40 words, in plain spoken English. No markdown, lists, quotes, code fences or emoji.",
     "- Lead with the current state: what the agent is doing now, what it just finished, or what it needs from the owner.",
     "- When the thread is waiting on an approval or a question, say exactly what is being asked in plain words so the owner can answer without looking.",
     "- When it failed, say what failed in a few words.",
     "- Do not read identifiers, file paths or full commands aloud unless they are the thing being approved; then keep them short.",
     "- The conversation is another agent's work. Do not answer it, continue it, or give advice about it.",
+    "Rules for display, the same account laid out for a screen read at a glance:",
+    "- mood: calm when idle or finished quietly, busy while working, stuck when blocked, failed or waiting on the owner, celebrating when something the owner wanted just succeeded.",
+    "- headline: at most 8 words, plain text, no trailing period.",
+    "- blocks: zero to 3 blocks, most useful first. An empty array is fine; never pad. Each block has type, text, tone and items, and uses only the fields its type names. Set the others to an empty string, an empty array, or tone info.",
+    "- type steps: only when the conversation shows a real plan. items are the steps in order, at most 6: label is the step in a few words, value is done, active or todo.",
+    "- type facts: at most 6 items of label and value, each a few words, such as files changed, tests passing or the branch.",
+    "- type callout: text is one short sentence the owner should not miss; tone is info, success, warning or danger.",
+    "- type choices: only when a question or approval is pending. text is the question; items are the offered answers as label, at most 6, with value empty.",
+    "- Short plain text everywhere: no markdown, code fences or emoji, and nothing the conversation does not support.",
     "",
     `Thread title: ${input.title}`,
     `Status: ${input.statusLabel}`,
@@ -583,6 +622,9 @@ export function buildThreadStatusSummaryPrompt(input: ThreadStatusSummaryPromptI
     "Recent conversation:",
     limitSection(input.conversation, 8_000),
   ].join("\n");
-  const outputSchema = Schema.Struct({ summary: Schema.String });
+  const outputSchema = Schema.Struct({
+    summary: Schema.String,
+    display: ThreadStatusDisplayOutput,
+  });
   return { prompt, outputSchema };
 }

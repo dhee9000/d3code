@@ -22,6 +22,7 @@ import {
 import { resolveWindowTitleThreadStatus } from "./components/Sidebar.logic";
 import { startBackgroundThreadAnnouncements } from "./components/BackgroundThreadAnnouncer";
 import { startGamepadInput } from "./gamepad/gamepadInput";
+import { startHomeAutoLink } from "./home/homeAutoLink";
 import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPromptDialog";
 import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
@@ -332,6 +333,7 @@ export function startAppServices(): AppRouter {
   startWorkspaceFocus(router);
   startBackgroundThreadAnnouncements(appAtomRegistry, router);
   startGamepadInput();
+  startHomeAutoLink();
   startThreadVisitedMigration(appAtomRegistry);
   startSshPasswordPromptQueue();
 

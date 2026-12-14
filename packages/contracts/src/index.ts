@@ -52,6 +52,8 @@ export * from "./threadPullRequest.ts";
 export * from "./threadSearch.ts";
 export * from "./threadTags.ts";
 export * from "./threadTitle.ts";
+export * from "./companionDisplay.ts";
+export * from "./threadBoard.ts";
 export * from "./threadStatusSummary.ts";
 export * from "./bots.ts";
 export * from "./gadget.ts";

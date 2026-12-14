@@ -15,6 +15,8 @@ export interface AppFlavor {
   readonly cliName: string;
   /** The scheme of links other apps open this one with. Pages inside the app stay on `t3code`. */
   readonly linkScheme: string;
+  /** Where this flavor's server listens by default, so a flavor never takes the official app's port. */
+  readonly defaultPort: number;
   /** Only the official app imports its old profiles, reports usage, and obeys its managed policy. */
   readonly official: boolean;
 }
@@ -28,6 +30,7 @@ const OFFICIAL_FLAVOR: AppFlavor = {
   artifactPrefix: "T3-Code",
   cliName: "t3",
   linkScheme: "t3code",
+  defaultPort: 3773,
   official: true,
 };
 
@@ -42,6 +45,7 @@ const APP_FLAVORS: Readonly<Record<string, AppFlavor>> = {
     artifactPrefix: "D3-Code",
     cliName: "d3",
     linkScheme: "d3code",
+    defaultPort: 3774,
     official: false,
   },
 };

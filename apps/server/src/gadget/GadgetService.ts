@@ -270,7 +270,7 @@ export const layer = Layer.effect(
 
     // The only place that names the summary source, which is asked for as long as this stream is open.
     const statusLines = (threadId: ThreadId) =>
-      summaries.watch(threadId).pipe(Stream.map((result) => result.summary));
+      summaries.watch({ threadId }).pipe(Stream.map((result) => result.summary));
 
     const watchLine = Effect.fn("GadgetService.watchLine")(function* (threadId: ThreadId) {
       yield* Stream.runForEach(statusLines(threadId), (summary) => {
@@ -509,7 +509,7 @@ export const layer = Layer.effect(
         }
         case "summarize": {
           const summary = yield* summaries
-            .summarize(command.thread)
+            .summarize({ threadId: command.thread })
             .pipe(Effect.catch(failed("Could not summarize the thread.")));
           yield* Queue.offer(connection.outbound, {
             t: "summary",

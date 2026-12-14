@@ -248,6 +248,9 @@ function mapSecretFieldGroups(
       voiceSecretFields,
       (provider) => `voice-cloud-${provider}`,
     ) as ServerSettings["cloudSpeechCredentials"],
+    jevApiKey: mapFields({ jevApiKey: settings.jevApiKey }, ["jevApiKey"], () => "jev-api-key")[
+      "jevApiKey"
+    ] as ServerSettings["jevApiKey"],
     providerInstances,
     sourceControlHosts,
     usageLimitSources,

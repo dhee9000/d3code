@@ -215,6 +215,7 @@ import {
   ThreadStatusSummaryInput,
   ThreadStatusSummaryResult,
 } from "./threadStatusSummary.ts";
+import { ThreadBoardError, ThreadBoardFrame } from "./threadBoard.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -645,6 +646,7 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   serverThreadStatusSummary: "server.threadStatusSummary",
   serverSubscribeThreadStatusSummary: "server.subscribeThreadStatusSummary",
+  serverSubscribeThreadBoard: "server.subscribeThreadBoard",
   botsList: "bots.list",
   botsSave: "bots.save",
   botsDelete: "bots.delete",
@@ -868,6 +870,13 @@ const WsServerSubscribeThreadStatusSummaryRpc = Rpc.make(
     stream: true,
   },
 );
+
+const WsServerSubscribeThreadBoardRpc = Rpc.make(WS_METHODS.serverSubscribeThreadBoard, {
+  payload: Schema.Struct({}),
+  success: ThreadBoardFrame,
+  error: Schema.Union([ThreadBoardError, EnvironmentAuthorizationError]),
+  stream: true,
+});
 
 const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
   payload: Schema.Struct({}),
@@ -2791,6 +2800,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsServerThreadStatusSummaryRpc,
   WsServerSubscribeThreadStatusSummaryRpc,
+  WsServerSubscribeThreadBoardRpc,
   WsBotsListRpc,
   WsBotsSaveRpc,
   WsBotsDeleteRpc,

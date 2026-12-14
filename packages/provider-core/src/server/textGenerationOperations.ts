@@ -2,7 +2,15 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@t3tools/contracts";
+import {
+  type ChatAttachment,
+  COMPANION_DISPLAY_MAX_BLOCKS,
+  COMPANION_DISPLAY_MAX_ITEMS,
+  type CompanionDisplay,
+  type CompanionDisplayBlock,
+  type ModelSelection,
+  TextGenerationError,
+} from "@t3tools/contracts";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
@@ -14,6 +22,7 @@ import {
   buildReviewGuidePrompt,
   buildThreadStatusSummaryPrompt,
   buildThreadTitlePrompt,
+  type ThreadStatusDisplayOutput,
 } from "./textGenerationPrompts.ts";
 import {
   sanitizeCommitSubject,
@@ -134,6 +143,60 @@ export const generatedStatusSummary = (raw: string) => {
       )
     : Effect.succeed(summary);
 };
+
+const STEP_STATES: ReadonlySet<string> = new Set(["done", "active", "todo"]);
+
+const displayText = (raw: string, maxLength: number) => {
+  const text = raw
+    .replace(/[`*_#>]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length <= maxLength ? text : `${text.slice(0, maxLength - 1).trimEnd()}…`;
+};
+
+/**
+ * The model's display as the wire catalog: blocks that carry nothing are dropped, counts and
+ * lengths are clamped, and a display without a headline is no display.
+ */
+function companionDisplayFromModel(model: ThreadStatusDisplayOutput): CompanionDisplay | undefined {
+  const headline = displayText(model.headline, 80);
+  if (headline === "") return undefined;
+  const blocks = model.blocks.flatMap((block): ReadonlyArray<CompanionDisplayBlock> => {
+    const text = displayText(block.text, 200);
+    const items = block.items
+      .map((item) => ({ label: displayText(item.label, 80), value: displayText(item.value, 80) }))
+      .filter((item) => item.label !== "")
+      .slice(0, COMPANION_DISPLAY_MAX_ITEMS);
+    switch (block.type) {
+      case "steps":
+        return items.length === 0
+          ? []
+          : [
+              {
+                type: "steps",
+                items: items.map((item) => {
+                  const state = item.value.toLowerCase();
+                  return {
+                    text: item.label,
+                    state: STEP_STATES.has(state) ? (state as "done" | "active" | "todo") : "todo",
+                  };
+                }),
+              },
+            ];
+      case "facts": {
+        const facts = items.filter((item) => item.value !== "");
+        return facts.length === 0 ? [] : [{ type: "facts", items: facts }];
+      }
+      case "callout":
+        return text === "" ? [] : [{ type: "callout", tone: block.tone, text }];
+      case "choices":
+        return text === ""
+          ? []
+          : [{ type: "choices", question: text, options: items.map((item) => item.label) }];
+    }
+  });
+  return { mood: model.mood, headline, blocks: blocks.slice(0, COMPANION_DISPLAY_MAX_BLOCKS) };
+}
 
 export function fromRunner(
   name: string,
@@ -269,7 +332,11 @@ export function fromRunner(
         modelSelection: input.modelSelection,
         ...buildThreadStatusSummaryPrompt(input),
       });
-      return { summary: yield* generatedStatusSummary(generated.summary) };
+      const display = companionDisplayFromModel(generated.display);
+      return {
+        summary: yield* generatedStatusSummary(generated.summary),
+        ...(display === undefined ? {} : { display }),
+      };
     });
 
   return {

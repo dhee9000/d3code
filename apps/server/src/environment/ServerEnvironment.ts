@@ -261,6 +261,7 @@ export const make = Effect.gen(function* () {
       threadSnooze: true,
       threadForceStop: true,
       threadStatusSummaryStream: true,
+      threadBoard: true,
       companionHome: true,
       hostPressure: true,
       environmentThemes: true,

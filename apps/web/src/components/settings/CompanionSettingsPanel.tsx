@@ -2,9 +2,18 @@ import {
   DEFAULT_GAMEPAD_BINDINGS,
   type GamepadBinding,
   type KeybindingCommand,
+  READ_ALOUD_LABELS,
   STATIC_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
-import { Gamepad2Icon, MonitorIcon, PlusIcon, Trash2Icon, Volume2Icon } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  Gamepad2Icon,
+  KanbanIcon,
+  MonitorIcon,
+  PlusIcon,
+  Trash2Icon,
+  Volume2Icon,
+} from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 
@@ -32,11 +41,22 @@ import {
   updateClientSettings,
   useClientSettings,
 } from "../../hooks/useSettings";
-import { listSpeechOutputVoices, speak, speechOutputAvailable } from "../../speech/speechOutput";
+import {
+  getLastSpoken,
+  listSpeechOutputVoices,
+  speak,
+  speechOutputAvailable,
+  subscribeLastSpoken,
+} from "../../speech/speechOutput";
+import { serverVoiceConfigured } from "../../speech/speechOutputQueue";
+import { useEnvironments } from "../../state/environments";
+import { IdleTimeoutSelect } from "../companion/IdleTimeoutSelect";
+import { SceneSelect } from "../companion/ScenePicker";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { JevKeySetting } from "./JevKeySetting";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -48,7 +68,7 @@ function useSpeechVoices(): ReadonlyArray<SpeechSynthesisVoice> {
   const [voices, setVoices] = useState(listSpeechOutputVoices);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- browsers load voices lazily and announce them with a voiceschanged event
   useEffect(() => {
-    if (!speechOutputAvailable()) return;
+    if (!("speechSynthesis" in window)) return;
     const refresh = () => setVoices(listSpeechOutputVoices());
     refresh();
     window.speechSynthesis.addEventListener("voiceschanged", refresh);
@@ -99,6 +119,7 @@ export function CompanionSettingsPanel() {
   const gt = useGT();
   const messages = useMessages();
   const setting = useSearchableSetting();
+  const navigate = useNavigate();
   const settings = useClientSettings((current) => ({
     gamepadEnabled: current.gamepadEnabled,
     gamepadBindings: current.gamepadBindings,
@@ -106,6 +127,8 @@ export function CompanionSettingsPanel() {
     gamepadProfile: current.gamepadProfile,
     speechOutputRate: current.speechOutputRate,
     speechOutputVoice: current.speechOutputVoice,
+    speechOutputEngine: current.speechOutputEngine,
+    readAloud: current.readAloud,
     announceAttentionEnabled: current.announceAttentionEnabled,
   }));
   const connected = useSyncExternalStore(
@@ -186,6 +209,19 @@ export function CompanionSettingsPanel() {
   useEffect(() => subscribeGamepadInputs((event) => onGamepadInput(event)), []);
 
   const speechAvailable = speechOutputAvailable();
+  const { environments } = useEnvironments();
+  const spoken = useSyncExternalStore(subscribeLastSpoken, getLastSpoken, getLastSpoken);
+  const serverVoice = settings.speechOutputEngine === "server";
+  const serverVoiceReady = serverVoiceConfigured(settings.readAloud);
+  const serverEnvironment =
+    environments.find(
+      (environment) => environment.environmentId === settings.readAloud.environmentId,
+    )?.label ?? gt`an environment that is not connected`;
+  const serverProvider = READ_ALOUD_LABELS[settings.readAloud.provider];
+  const serverVoiceSummary =
+    settings.readAloud.voice === ""
+      ? gt`${{ provider: serverProvider }} with its default voice, on ${{ environment: serverEnvironment }}.`
+      : gt`${{ provider: serverProvider }} with the voice ${{ voice: settings.readAloud.voice }}, on ${{ environment: serverEnvironment }}.`;
 
   return (
     <SettingsPageContainer>
@@ -200,6 +236,31 @@ export function CompanionSettingsPanel() {
             </Button>
           }
         />
+        <SettingsRow
+          {...setting("companion-scene")}
+          devicePreference
+          description={gt`The moving backdrop behind the companion view and the board, drawn in your theme's colors a few times a second. Still turns it off.`}
+          control={<SceneSelect />}
+        />
+        <SettingsRow
+          {...setting("companion-idle")}
+          devicePreference
+          description={gt`With no mouse, keyboard or controller input for this long, the companion view shows a clock with your threads drawn around it. Any input brings the board back, and so does a thread that starts waiting on you or fails. It never starts while a thread is waiting on you or while you are dictating.`}
+          control={<IdleTimeoutSelect />}
+        />
+      </SettingsSection>
+      <SettingsSection id="companion-board" title={gt({ context: "the board of threads" })`Board`}>
+        <SettingsRow
+          {...setting("companion-board-open")}
+          description={gt`Every open thread as a card in one of five columns, from not started to done.`}
+          control={
+            <Button size="sm" variant="outline" onClick={() => void navigate({ to: "/board" })}>
+              <KanbanIcon />
+              <T>Open board</T>
+            </Button>
+          }
+        />
+        <JevKeySetting />
       </SettingsSection>
       <SettingsSection id="companion-controller" title={gt`Game controller`}>
         <SettingsRow
@@ -357,11 +418,57 @@ export function CompanionSettingsPanel() {
           }
         />
         <SettingsRow
-          title={gt`Voice`}
+          {...setting("companion-speech-engine")}
+          description={gt`The system voice works with no setup. The server voice speaks with the provider, model and voice chosen for read aloud, and falls back to the system voice when it cannot.`}
+          control={
+            <Select
+              value={settings.speechOutputEngine}
+              onValueChange={(value) => {
+                if (value) void updateClientSettings({ speechOutputEngine: value });
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Voice engine`}>
+                <SelectValue>{serverVoice ? gt`Server voice` : gt`System voice`}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem value="system">{gt`System voice`}</SelectItem>
+                <SelectItem value="server">{gt`Server voice`}</SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+        {serverVoice && (
+          <SettingsRow
+            title={gt`Server voice`}
+            description={
+              serverVoiceReady
+                ? serverVoiceSummary
+                : gt`Read aloud has no environment voice yet, so the system voice speaks. Choose a provider and voice under Read aloud in Voice settings.`
+            }
+            status={
+              spoken.fallback
+                ? spoken.fallback.timedOut
+                  ? gt`The server voice took too long, so the system voice spoke the last line.`
+                  : gt`The system voice spoke the last line: ${{ reason: spoken.fallback.detail }}`
+                : undefined
+            }
+            control={
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => void navigate({ to: "/settings/voice" })}
+              >
+                <T>Open Voice settings</T>
+              </Button>
+            }
+          />
+        )}
+        <SettingsRow
+          title={serverVoice ? gt`Fallback voice` : gt`Voice`}
           control={
             <Select
               value={settings.speechOutputVoice === "" ? NONE : settings.speechOutputVoice}
-              disabled={!speechAvailable}
+              disabled={voices.length === 0}
               onValueChange={(value) => {
                 if (value)
                   void updateClientSettings({ speechOutputVoice: value === NONE ? "" : value });
@@ -416,7 +523,7 @@ export function CompanionSettingsPanel() {
                 }
               >
                 <Volume2Icon className="size-3.5" />
-                <T>Test</T>
+                <T>Test voice</T>
               </Button>
             </div>
           }
