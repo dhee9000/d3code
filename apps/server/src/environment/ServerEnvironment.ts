@@ -187,6 +187,15 @@ const makeIdentity = Effect.gen(function* () {
 });
 
 /** @public */
+/**
+ * The descriptor for callers that have not signed in and for the T3 Connect relay. Another
+ * app's environment id on this machine is for this environment's own clients only.
+ */
+export const publicDescriptor = ({
+  sameMachineEnvironments: _sameMachine,
+  ...descriptor
+}: ExecutionEnvironmentDescriptor): ExecutionEnvironmentDescriptor => descriptor;
+
 export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;

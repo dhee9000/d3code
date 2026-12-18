@@ -239,6 +239,14 @@ describe("fleetMachineView", () => {
       [node("vps"), node("d3")],
     ]);
     expectNoOverlap(layoutFleetGraph(graph), new Map());
+
+    // An offline server listed first does not hide the connected one's card.
+    const offline = fleetMachineView(build([{ ...d3, phase: "offline" }, t3]));
+    expect(offline.nodes.map((entry) => entry.id)).toEqual([
+      FLEET_CLIENT_NODE_ID,
+      node("t3"),
+      node("vps"),
+    ]);
   });
 });
 

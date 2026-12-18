@@ -310,13 +310,19 @@ export const isRouteEdge = (edge: FleetEdge): edge is FleetRouteEdge => edge.kin
 
 /**
  * The graph as the map draws it. Servers a server found on its own machine share one card with
- * it: the first of them listed, which takes the others' routes and links. A link between two of
+ * it: the first connected one, else the first listed, which takes the others' routes and links. A link between two of
  * them is stated on the card, and of two links from one machine to the same place the first is
  * drawn. A link keeps `sourceEnvironmentId`, the server that really holds it.
  */
 export function fleetMachineView(graph: FleetGraph): FleetGraph {
-  const order = new Map(graph.nodes.map((node, index) => [node.id, index]));
   const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
+  // A connected server's card shows its links and controls, which an offline one cannot.
+  const rank = new Map(
+    graph.nodes.map((node, index) => [
+      node.id,
+      (node.kind === "environment" && node.phase === "connected" ? 0 : graph.nodes.length) + index,
+    ]),
+  );
   const hostOf = new Map<string, string>();
   const host = (id: string): string => {
     const next = hostOf.get(id);
@@ -328,13 +334,12 @@ export function fleetMachineView(graph: FleetGraph): FleetGraph {
     if (node.flavor !== null) flavors.set(node.id, node.flavor);
     for (const resident of node.sameMachine) {
       const other = fleetEnvironmentNodeId(resident.environmentId);
-      if (!order.has(other)) continue;
+      // A server not added here keeps its own card, which is where it is added from.
+      if (kinds.get(other) !== "environment") continue;
       if (resident.flavor !== null && !flavors.has(other)) flavors.set(other, resident.flavor);
       const [mine, theirs] = [host(node.id), host(other)];
       if (mine === theirs) continue;
-      // Only an environment has a card to share, and of two the one listed first keeps its own.
-      const keepsMine =
-        kinds.get(theirs) !== "environment" || order.get(mine)! < order.get(theirs)!;
+      const keepsMine = rank.get(mine)! < rank.get(theirs)!;
       hostOf.set(keepsMine ? theirs : mine, keepsMine ? mine : theirs);
     }
   }
