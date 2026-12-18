@@ -7,7 +7,7 @@ import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
 import {
@@ -15,7 +15,6 @@ import {
   subscribeLocalStorageKey,
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
-import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
 import { peerLinkEnvironment } from "../state/peerLinks";
@@ -201,6 +200,7 @@ async function link(home: NonNullable<HomeLinkPlan["home"]>, target: HomeLinkTar
       ),
   });
   const names = { home: home.label, target: target.label };
+  const m = await getMessages();
   if (outcome.kind === "linked") {
     setAttempt(target.environmentId, null);
     toastManager.add({

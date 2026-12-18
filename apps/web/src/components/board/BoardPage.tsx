@@ -35,7 +35,6 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { useThreadActions } from "../../hooks/useThreadActions";
-import { m } from "../../i18n/messages";
 import { type CommandHandler, registerCommands } from "../../shortcuts/dispatcher";
 import { speak, speechOutputAvailable } from "../../speech/speechOutput";
 import {
@@ -275,7 +274,7 @@ export function BoardPage() {
     toastManager.add({
       type: "error",
       title,
-      description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+      description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
     });
 
   const canSpeak = speechOutputAvailable();

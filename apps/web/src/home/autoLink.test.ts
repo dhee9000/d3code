@@ -1,5 +1,6 @@
 import { EnvironmentId, type PeerLinkCreateInput } from "@t3tools/contracts";
 import * as Result from "effect/Result";
+import { getMessages } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import { attemptAutoLink, autoLinkFailureText, autoLinkSkip } from "./autoLink";
@@ -131,7 +132,7 @@ describe("attemptAutoLink", () => {
     expect(calls).toHaveLength(1);
     expect(
       outcome.kind === "failed" &&
-        autoLinkFailureText(outcome.failure, { home: "D3", target: "T3" }),
+        autoLinkFailureText(outcome.failure, { home: "D3", target: "T3" }, await getMessages()),
     ).toContain("Settings → Labs → Linked environments");
   });
 
