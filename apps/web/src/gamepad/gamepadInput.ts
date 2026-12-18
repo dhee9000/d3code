@@ -5,10 +5,9 @@ import type {
   KeybindingShortcut,
 } from "@t3tools/contracts";
 import { EVENT_CODE_SHORTCUT_KEYS, isMacPlatform } from "@t3tools/shared/keybindings";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { effectiveShortcutsForCommand } from "../keybindings";
 import { commandLabel } from "../components/settings/KeybindingsSettings.logic";
@@ -137,11 +136,15 @@ function dispatchKey(type: "keydown" | "keyup", command: KeybindingCommand): voi
   if (shortcut === null) {
     if (type === "keydown" && !warnedUnbound.has(command)) {
       warnedUnbound.add(command);
-      toastManager.add({
-        type: "warning",
-        title: m(msg`No keyboard shortcut for ${{ command: commandLabel(command) }}`),
-        description: m(msg("Give it one in Settings → Keybindings so the controller can use it.")),
-      });
+      void getMessages().then((m) =>
+        toastManager.add({
+          type: "warning",
+          title: m(msg`No keyboard shortcut for ${{ command: commandLabel(command) }}`),
+          description: m(
+            msg("Give it one in Settings → Keybindings so the controller can use it."),
+          ),
+        }),
+      );
     }
     return;
   }

@@ -150,7 +150,9 @@ export function CompanionBoard() {
   const delegatedUnderParent = useDelegatedUnderParent();
   const projects = useProjects();
   const spoken = useSyncExternalStore(subscribeLastSpoken, getLastSpoken, getLastSpoken);
-  const voiceSession = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
+  const { session: voiceSession } = useRetainedVoiceInputSession(
+    useVoiceTranscriptionDestination(),
+  );
   const voicePhase = useVoiceInputSessionSnapshot(voiceSession).state.phase;
 
   const activeRef = shownTarget?.kind === "server" ? shownTarget.threadRef : null;
