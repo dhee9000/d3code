@@ -24363,5 +24363,11 @@
         "other": ["Tentative de résumer l’état de ", ["count"], " fils"]
       }
     ]
-  ]
+  ],
+  "e328824ac5246ebe": ["Fonctionne sur ", ["app"]],
+  "066fc6d3db129702": ["Sur cette machine : ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Non lié",
+  "a483407528cdc650": ["Lié · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Lié · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " fonctionnent sur cette même machine."]
 }

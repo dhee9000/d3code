@@ -23943,5 +23943,11 @@
         "other": ["Tried to summarize ", ["count"], " threads' status"]
       }
     ]
-  ]
+  ],
+  "e328824ac5246ebe": ["Runs on ", ["app"]],
+  "066fc6d3db129702": ["On this machine: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Not linked",
+  "a483407528cdc650": ["Linked · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Linked · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " run on this one machine."]
 }

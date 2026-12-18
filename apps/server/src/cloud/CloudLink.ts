@@ -635,7 +635,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
       ),
       Effect.orElseSucceed(() => nowSeconds),
     );
-    const descriptor = yield* environment.getDescriptor;
+    const descriptor = ServerEnvironment.publicDescriptor(yield* environment.getDescriptor);
     const payload = {
       iss: `t3-env:${descriptor.environmentId}`,
       aud: normalizeRelayIssuer(request.relayIssuer),
@@ -1655,7 +1655,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
         return yield* new CloudLinkProofReplayedError({ request: "health" });
       }
 
-      const descriptor = yield* environment.getDescriptor;
+      const descriptor = ServerEnvironment.publicDescriptor(yield* environment.getDescriptor);
       const responseExpiresAt = DateTime.add(now, { minutes: 5 });
       const responsePayload = {
         iss: `t3-env:${environmentId}`,

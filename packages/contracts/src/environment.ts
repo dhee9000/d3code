@@ -279,6 +279,13 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 
+export const SameMachineEnvironment = Schema.Struct({
+  environmentId: EnvironmentId,
+  /** The app flavor id whose home it was found in; "t3" for the official app. */
+  flavor: TrimmedNonEmptyString,
+});
+export type SameMachineEnvironment = typeof SameMachineEnvironment.Type;
+
 export const ExecutionEnvironmentDescriptor = Schema.Struct({
   environmentId: EnvironmentId,
   label: TrimmedNonEmptyString,
@@ -293,6 +300,16 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
    * for it or report it as failing. Absent on older servers and until two days are measured.
    */
   alwaysOn: Schema.optionalKey(Schema.Boolean),
+  /**
+   * The build this server is, as an app flavor id such as "d3". Official T3 Code servers do not
+   * send it, so absent reads as T3 Code. Display only: gate behavior on capabilities.
+   */
+  flavor: ForwardCompatibleOptional(TrimmedNonEmptyString),
+  /**
+   * Servers of other flavors installed on this server's own machine, which it read from their
+   * home directories on its disk. Proof of one machine that a matching name is not.
+   */
+  sameMachineEnvironments: ForwardCompatibleOptional(Schema.Array(SameMachineEnvironment)),
   capabilities: ExecutionEnvironmentCapabilities,
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;

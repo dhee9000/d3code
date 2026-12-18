@@ -25953,5 +25953,11 @@
         "other": ["Próbowano podsumować stan ", ["count"], " wątków"]
       }
     ]
-  ]
+  ],
+  "e328824ac5246ebe": ["Działa na ", ["app"]],
+  "066fc6d3db129702": ["Na tym komputerze: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Niepołączone",
+  "a483407528cdc650": ["Połączone · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Połączone · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " działają na tym jednym komputerze."]
 }

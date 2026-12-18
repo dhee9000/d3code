@@ -21,8 +21,9 @@ export function flavorBrandText(text: string, flavor: AppFlavor): string {
     text
       .replaceAll("T3 Code", flavor.baseName)
       .replaceAll(LETTER_T, FLAVOR_LETTERS[flavor.id] ?? LETTER_T)
-      // A command quoted in copy: `t3 serve`, `t3`.
-      .replace(/`t3(?=[ `])/gu, `\`${flavor.cliName}`)
+      // A command quoted in copy: `t3 serve`, `t3`. Only after what copy puts before one: minified
+      // code writes strings in backticks, and `id:\`t3\`` is the official flavor's id, not copy.
+      .replace(/(?<=[\s\\>"'])`t3(?=[ `])/gu, `\`${flavor.cliName}`)
   );
 }
 

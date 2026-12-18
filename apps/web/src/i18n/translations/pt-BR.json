@@ -24256,5 +24256,11 @@
         "other": ["Tentou resumir o status de ", ["count"], " conversas"]
       }
     ]
-  ]
+  ],
+  "e328824ac5246ebe": ["Executa no ", ["app"]],
+  "066fc6d3db129702": ["Nesta máquina: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Não vinculado",
+  "a483407528cdc650": ["Vinculado · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Vinculado · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " são executados nesta mesma máquina."]
 }

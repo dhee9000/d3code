@@ -24082,5 +24082,11 @@
         "other": ["Försökte sammanfatta status för ", ["count"], " trådar"]
       }
     ]
-  ]
+  ],
+  "e328824ac5246ebe": ["Körs på ", ["app"]],
+  "066fc6d3db129702": ["På den här datorn: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Inte länkade",
+  "a483407528cdc650": ["Länkade · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Länkade · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " körs på den här enda datorn."]
 }

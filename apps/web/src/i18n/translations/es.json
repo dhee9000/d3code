@@ -24251,5 +24251,11 @@
         "other": ["Se intentó resumir el estado de ", ["count"], " hilos"]
       }
     ]
-  ]
+  ],
+  "e328824ac5246ebe": ["Se ejecuta en ", ["app"]],
+  "066fc6d3db129702": ["En este equipo: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Sin vincular",
+  "a483407528cdc650": ["Vinculado · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Vinculado · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " se ejecutan en este mismo equipo."]
 }

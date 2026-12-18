@@ -24315,5 +24315,11 @@
         "other": ["Versucht, den Status von ", ["count"], " Threads zusammenzufassen"]
       }
     ]
-  ]
+  ],
+  "e328824ac5246ebe": ["Läuft auf ", ["app"]],
+  "066fc6d3db129702": ["Auf diesem Rechner: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Nicht verknüpft",
+  "a483407528cdc650": ["Verknüpft · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Verknüpft · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " laufen auf diesem einen Rechner."]
 }

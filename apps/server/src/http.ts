@@ -653,7 +653,7 @@ export const layerServerEnvironmentHttpApi = HttpApiBuilder.group(
       "descriptor",
       Effect.fn("environment.metadata.descriptor")(function* (args) {
         yield* annotateEnvironmentRequest(args.endpoint.identifier);
-        return yield* serverEnvironment.getDescriptor;
+        return ServerEnvironment.publicDescriptor(yield* serverEnvironment.getDescriptor);
       }, traceRelayRequest),
     );
   }),
