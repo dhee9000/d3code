@@ -42,7 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json headRefName \
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 --json headRefName \
             --jq '[.[] | select(.headRefName | startswith("sync/upstream-"))][0].headRefName // ""')
           if [[ -n "$open" ]]; then
             echo "::notice::$open is still open; merge or close it before the next sync."
@@ -136,7 +136,8 @@ jobs:
             buildAppFlavor in packages/shared/src/appFlavor, bots, thread board, status summary,
             companion gadgets) must keep working; upstream's changes must all land.
 
-            State: ${{ steps.merge.outputs.conflicted == 'true' && 'the merge stopped with conflicts (diff3 markers) in the files listed in ${{ runner.temp }}/conflicts.txt. MERGE_HEAD is set.' || 'the merge committed cleanly, but `vp run i18n:check` or `vpr check` fails. Fix it in a follow-up commit on top of the merge.' }}
+            State: ${{ steps.merge.outputs.conflicted == 'true' && 'the merge stopped with conflicts (diff3 markers) in the files listed below. MERGE_HEAD is set.' || 'the merge committed cleanly, but `vp run i18n:check` or `vpr check` fails. Fix it in a follow-up commit on top of the merge.' }}
+            Conflicted files (none if the merge was clean) are listed in ${{ runner.temp }}/conflicts.txt.
 
             Rules:
             - Never rebase, reset, or rewrite history. Never push; the workflow pushes and opens the PR.
@@ -181,6 +182,11 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
+          if test -n "$(git status --porcelain)"; then
+            git status --short
+            echo "::error::Uncommitted changes would not reach the PR."
+            exit 1
+          fi
           git merge-base --is-ancestor upstream/main HEAD || { echo "::error::upstream main is not in HEAD."; exit 1; }
           git merge-base --is-ancestor origin/main HEAD || { echo "::error::HEAD dropped main."; exit 1; }
           if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ':!.repos'; then echo "::error::Conflict markers remain."; exit 1; fi
