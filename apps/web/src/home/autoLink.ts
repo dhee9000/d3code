@@ -7,7 +7,7 @@ import type { AuthMcpClientAccess, EnvironmentId, PeerLinkCreateInput } from "@t
 import * as Result from "effect/Result";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 /** Home works on the other environment's threads as its user would, so the link is never fenced. */
 const HOME_LINK_ACCESS: AuthMcpClientAccess = "full-access";
@@ -137,7 +137,7 @@ export async function attemptAutoLink(input: {
 export function autoLinkFailureText(
   failure: AutoLinkFailure,
   names: { readonly home: string; readonly target: string },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string {
   switch (failure.kind) {
     case "labs_off":

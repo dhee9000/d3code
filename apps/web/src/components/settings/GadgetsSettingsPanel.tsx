@@ -18,11 +18,12 @@ import {
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
 import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from "lucide-react";
-import { T, Var, msg, part, plural, useGT, useMessages } from "gt-react";
+import { T, Var, getMessages, msg, part, plural, useGT, useMessages } from "gt-react";
+
+import type { MessageResolver } from "~/i18n/messages";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { m as resolveMessage } from "~/i18n/messages";
 import { useProjects } from "~/state/entities";
 import { gadgetEnvironment } from "~/state/gadgets";
 import { useEnvironmentQuery } from "~/state/query";
@@ -92,7 +93,10 @@ function groupPairingCode(code: string): string {
   return `${code.slice(0, middle)} ${code.slice(middle)}`;
 }
 
-function commandFailureMessage(result: AtomCommandResult<unknown, unknown>): string | null {
+function commandFailureMessage(
+  result: AtomCommandResult<unknown, unknown>,
+  resolveMessage: MessageResolver,
+): string | null {
   if (result._tag === "Success" || isAtomCommandInterrupted(result)) return null;
   const error = squashAtomCommandFailure(result);
   return error instanceof Error
@@ -100,8 +104,11 @@ function commandFailureMessage(result: AtomCommandResult<unknown, unknown>): str
     : resolveMessage(msg("The environment request failed."));
 }
 
-function reportGadgetFailure(title: string, result: AtomCommandResult<unknown, unknown>): void {
-  const description = commandFailureMessage(result);
+async function reportGadgetFailure(
+  title: string,
+  result: AtomCommandResult<unknown, unknown>,
+): Promise<void> {
+  const description = commandFailureMessage(result, await getMessages());
   if (description === null) return;
   toastManager.add(stackedThreadToast({ type: "error", title, description }));
 }
@@ -359,7 +366,7 @@ function GadgetRow({
       onChanged();
       return true;
     }
-    reportGadgetFailure(gt`Could not update ${{ name: gadget.name }}`, result);
+    void reportGadgetFailure(gt`Could not update ${{ name: gadget.name }}`, result);
     return false;
   };
 
@@ -374,7 +381,7 @@ function GadgetRow({
       onChanged();
       return;
     }
-    reportGadgetFailure(gt`Could not update ${{ name: gadget.name }}`, result);
+    void reportGadgetFailure(gt`Could not update ${{ name: gadget.name }}`, result);
   };
 
   const rename = async (name: string) => {
@@ -394,7 +401,7 @@ function GadgetRow({
       onRemoved(gadget.id);
       return;
     }
-    reportGadgetFailure(gt`Could not remove ${{ name: gadget.name }}`, result);
+    void reportGadgetFailure(gt`Could not remove ${{ name: gadget.name }}`, result);
   };
 
   const separator = <span aria-hidden> · </span>;
@@ -584,7 +591,7 @@ function GadgetsList({
       list.refresh();
       return;
     }
-    reportGadgetFailure(gt`Could not create a pairing code`, result);
+    void reportGadgetFailure(gt`Could not create a pairing code`, result);
   };
 
   const setting = searchableSetting("gadgets");

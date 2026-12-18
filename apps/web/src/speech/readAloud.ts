@@ -1,5 +1,5 @@
 import type { ReadAloudSettings } from "@t3tools/contracts";
-import { m } from "~/i18n/messages";
+import { getMessages } from "gt-react";
 import { prepareReadAloudMath } from "./readAloudMath";
 import {
   createEnvironmentReadAloud,
@@ -155,7 +155,7 @@ export const readAloudController = createReadAloudController(
     settings.provider === "system"
       ? systemPlayback(text, settings.voice, settings.speed, settings.language)
       : environmentPlayback(text, settings, signal, from),
-  m,
+  getMessages,
   prepareReadAloudMath,
 );
 
