@@ -4,7 +4,7 @@ import type {
 } from "@t3tools/client-runtime/state/thread-requests";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 const APPROVAL_ACTIONS = {
   command: msg("run a command"),
@@ -40,7 +40,7 @@ function spokenFiles(files: ReadonlyArray<string>, resolve: MessageResolver): st
  */
 export function spokenApproval(
   approval: ThreadPendingApproval,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
   files: ReadonlyArray<string> = [],
 ): string {
   const action = resolve(APPROVAL_ACTIONS[approval.requestKind]);
@@ -53,10 +53,7 @@ export function spokenApproval(
 }
 
 /** The open question with its choices, so it can be answered by voice. */
-export function spokenUserInput(
-  input: ThreadPendingUserInput,
-  resolve: MessageResolver = m,
-): string {
+export function spokenUserInput(input: ThreadPendingUserInput, resolve: MessageResolver): string {
   return input.questions
     .map((question) => {
       const options = question.options.map((option) => option.label).join(", ");
