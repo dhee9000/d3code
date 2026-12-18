@@ -64,6 +64,8 @@ export class GadgetLinkedThreads extends Context.Service<
       environmentId: EnvironmentId,
       threadId: ThreadId,
     ) => Effect.Effect<void, OrchestratorMcpFailure>;
+    /** Closes every followed thread's stream, for when no gadget is left to show them. */
+    readonly clear: Effect.Effect<void>;
   }
 >()("t3/gadget/GadgetLinkedThreads") {}
 
@@ -78,6 +80,8 @@ const PAGE_LIMIT = 100;
 // Each live thread holds one open stream to its environment, so only the most recent are followed.
 const MAX_FOLLOWED_THREADS = 12;
 const FOLLOW_RETRY = Duration.seconds(5);
+// A forwarded tool call has no timeout of its own, so one stalled environment would hold every poll.
+const ENVIRONMENT_READ_TIMEOUT = Duration.seconds(4);
 
 // Only the fields a row needs, so a field another version adds or drops elsewhere changes nothing.
 const ThreadList = Schema.Struct({
@@ -199,7 +203,10 @@ export const layer = Layer.effect(
       const done = finished
         ? yield* listThreads(environmentId, FINISHED_STATUSES)
         : { threads: [] };
-      const listed = [...live.threads, ...done.threads];
+      // A thread that finished between the two calls is in both; it counts as finished.
+      const doneIds = new Set(done.threads.map((thread) => thread.threadId));
+      const stillLive = live.threads.filter((thread) => !doneIds.has(thread.threadId));
+      const listed = [...stillLive, ...done.threads];
       let titles = projectTitles.get(environmentId);
       if (titles === undefined || listed.some((thread) => titles?.has(thread.projectId) !== true)) {
         // A row without its project's name still says which machine it is on.
@@ -208,7 +215,7 @@ export const layer = Layer.effect(
         );
       }
       const projectTitleOf = (projectId: ProjectId) => titles.get(projectId) ?? link.label;
-      const liveIds = new Set(live.threads.map((thread) => thread.threadId));
+      const liveIds = new Set(stillLive.map((thread) => thread.threadId));
       return listed.map((thread) => ({
         environmentId,
         environmentLabel: link.label,
@@ -230,6 +237,7 @@ export const layer = Layer.effect(
           linked,
           (link) =>
             readEnvironment(link, finished).pipe(
+              Effect.timeout(ENVIRONMENT_READ_TIMEOUT),
               Effect.catch((failure) =>
                 Effect.logDebug("gadget could not read a linked environment's threads", {
                   environmentId: link.environmentId,
@@ -260,6 +268,10 @@ export const layer = Layer.effect(
           limits: OWNER_LIMITS,
           success: Interrupted,
         });
+      }),
+      clear: Effect.suspend(() => {
+        projectTitles.clear();
+        return reconcileFollowed([]);
       }),
     });
   }),

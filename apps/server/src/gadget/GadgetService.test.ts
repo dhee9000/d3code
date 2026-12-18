@@ -149,4 +149,8 @@ it("a linked environment's thread never carries a request key, so the gadget can
     GadgetService.projectLinkedGadgetEntry({ ...linked, detail: null }, 2_000)?.row.phase,
     "working",
   );
+  // Its project id is the other environment's, even when it matches one here.
+  const scoped = { projectIds: [ProjectId.make("project-1")] };
+  assert.deepStrictEqual(GadgetService.selectGadgetRows([entry!], scoped, 8), []);
+  assert.lengthOf(GadgetService.selectGadgetRows([entry!], { projectIds: [] }, 8), 1);
 });

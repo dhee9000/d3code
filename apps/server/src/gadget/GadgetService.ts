@@ -257,9 +257,7 @@ export function selectGadgetRows(
 ): ReadonlyArray<GadgetThreadRow> {
   const rows: Array<GadgetThreadRow> = [];
   for (const entry of entries) {
-    if (gadget.projectIds.length === 0 || gadget.projectIds.includes(entry.projectId)) {
-      rows.push(entry.row);
-    }
+    if (gadgetFollows(gadget, entry)) rows.push(entry.row);
   }
   return rows
     .sort(
@@ -273,6 +271,14 @@ export function selectGadgetRows(
       return line === undefined || line.phase !== row.phase ? row : { ...row, line: line.text };
     });
 }
+
+// A project-scoped gadget follows projects here; a linked environment's project ids are its own.
+const gadgetFollows = (
+  gadget: Pick<GadgetStore.StoredGadget, "projectIds">,
+  entry: GadgetBoardEntry,
+) =>
+  gadget.projectIds.length === 0 ||
+  (entry.linked === undefined && gadget.projectIds.includes(entry.projectId));
 
 const rowFingerprint = (row: GadgetThreadRow) => JSON.stringify(row);
 const rowsFingerprint = (entries: Iterable<GadgetBoardEntry>) =>
@@ -502,6 +508,11 @@ export const layer = Layer.effect(
 
     const readLinked = Effect.fn("GadgetService.readLinked")(function* (finished: boolean) {
       const threads = yield* linkedThreads.read({ finished });
+      // The last gadget left while this read was out; its streams must not outlive it.
+      if (connections.size === 0) {
+        yield* linkedThreads.clear;
+        return false;
+      }
       const now = yield* nowMs;
       const next = new Map<ThreadId, GadgetBoardEntry>();
       if (!finished) {
@@ -524,15 +535,17 @@ export const layer = Layer.effect(
       if (rowsFingerprint(next.values()) !== before) yield* notify;
       return stoppedBeingLive;
     });
-    const refreshLinked = Effect.suspend(() => {
-      const finished = linkedPolls % LINKED_FINISHED_EVERY_POLLS === 0;
-      linkedPolls += 1;
-      return readLinked(finished).pipe(
+    const readLinkedSettled = (finished: boolean) =>
+      readLinked(finished).pipe(
         // A thread that just stopped being live has most likely finished; say so now.
         Effect.flatMap((stoppedBeingLive) =>
           stoppedBeingLive && !finished ? readLinked(true) : Effect.void,
         ),
       );
+    const refreshLinked = Effect.suspend(() => {
+      const finished = linkedPolls % LINKED_FINISHED_EVERY_POLLS === 0;
+      linkedPolls += 1;
+      return readLinkedSettled(finished);
     }).pipe(linkedLock.withPermits(1));
     yield* Effect.forever(
       Effect.sleep(LINKED_POLL).pipe(
@@ -546,9 +559,9 @@ export const layer = Layer.effect(
     yield* Effect.forever(
       linkedThreads.changed.pipe(
         Effect.andThen(
-          Effect.suspend(() => (connections.size === 0 ? Effect.void : readLinked(false))).pipe(
-            linkedLock.withPermits(1),
-          ),
+          Effect.suspend(() =>
+            connections.size === 0 ? Effect.void : readLinkedSettled(false),
+          ).pipe(linkedLock.withPermits(1)),
         ),
         Effect.catchCause((cause) => Effect.logWarning("gadget linked refresh failed", { cause })),
       ),
@@ -597,10 +610,7 @@ export const layer = Layer.effect(
       // Permissions are read fresh so a change in Settings applies to a connected gadget.
       const current = yield* store.get(gadget.id);
       const entry = entryOf(command.thread);
-      if (
-        entry === undefined ||
-        (current.projectIds.length > 0 && !current.projectIds.includes(entry.projectId))
-      ) {
+      if (entry === undefined || !gadgetFollows(current, entry)) {
         return yield* new GadgetError({ reason: "not_found", message: "That thread is gone." });
       }
       switch (command.t) {
@@ -639,7 +649,8 @@ export const layer = Layer.effect(
             yield* linkedThreads
               .stop(entry.linked.environmentId, command.thread)
               .pipe(Effect.catch(failed("Could not stop the thread.")));
-            yield* refreshLinked.pipe(Effect.ignore);
+            // Not waited for: the ack must not wait on every other linked environment.
+            yield* refreshLinked.pipe(Effect.ignore, Effect.forkIn(layerScope));
             return;
           }
           yield* threads
@@ -712,6 +723,7 @@ export const layer = Layer.effect(
                 linkedBoard = new Map();
                 linkedLive = new Set();
                 linkedPolls = 0;
+                return linkedThreads.clear.pipe(Effect.andThen(reconcileLines));
               }
               return reconcileLines;
             }),
