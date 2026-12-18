@@ -1,0 +1,252 @@
+name: D3 upstream sync
+
+# Fork-only. Merges pingdotgg/t3code main into a sync/upstream-<date> branch and
+# opens a PR; it never merges the PR. A clean merge that passes the i18n check and
+# `vpr check` needs no AI. A conflicted or failing merge goes to Claude, which
+# finishes the merge commit, and the PR still opens (as a draft if the gate
+# still fails) so a human decides.
+#
+# Secrets:
+#   D3_SYNC_TOKEN: fine-grained PAT for this repo with Contents, Pull requests
+#     and Workflows read/write. GITHUB_TOKEN cannot push upstream's workflow
+#     changes, and PRs it opens do not trigger the D3 check and tests.
+#   CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d3-upstream-sync
+  cancel-in-progress: false
+
+env:
+  GIT_TERMINAL_PROMPT: "0"
+  UPSTREAM_URL: https://github.com/pingdotgg/t3code.git
+  BUDGET: apps/server/src/provider/agentContextBudget.json
+
+jobs:
+  sync:
+    name: Sync upstream
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json headRefName \
+            --jq '[.[] | select(.headRefName | startswith("sync/upstream-"))][0].headRefName // ""')
+          if [[ -n "$open" ]]; then
+            echo "::notice::$open is still open; merge or close it before the next sync."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "branch=sync/upstream-$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      # actions/checkout's credential cleanup fails on the orphaned gitlinks in
+      # .repos (see d3-check.yml). Both remotes are blob-less partial clones;
+      # git fetches the blobs a merge touches from whichever remote has them.
+      - name: Fetch
+        if: steps.plan.outputs.skip != 'true'
+        id: fetch
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git remote add upstream "$UPSTREAM_URL"
+          for remote in origin upstream; do
+            git config "remote.$remote.promisor" true
+            git config "remote.$remote.partialclonefilter" blob:none
+          done
+          git fetch -q --no-tags --filter=blob:none origin main
+          git fetch -q --no-tags --filter=blob:none upstream main
+          if git merge-base --is-ancestor upstream/main origin/main; then
+            echo "::notice::Already up to date with upstream."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git ls-remote --exit-code --heads origin "${{ steps.plan.outputs.branch }}" > /dev/null; then
+            echo "::notice::${{ steps.plan.outputs.branch }} already exists; delete it to sync again today."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git sparse-checkout set --no-cone '/*' '!/.repos/' '!/apps/mobile/modules/t3-terminal/Vendor/**/*.a'
+          git checkout -q -b "${{ steps.plan.outputs.branch }}" origin/main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config merge.conflictstyle diff3
+          echo "count=$(git rev-list --count origin/main..upstream/main)" >> "$GITHUB_OUTPUT"
+          echo "upstream_sha=$(git rev-parse upstream/main)" >> "$GITHUB_OUTPUT"
+
+      # Vite+ from main's pins, before the merge can leave conflict markers in them.
+      - name: Setup Vite+
+        if: steps.plan.outputs.skip != 'true' && steps.fetch.outputs.skip != 'true'
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install: "false"
+
+      - name: Merge
+        if: steps.plan.outputs.skip != 'true' && steps.fetch.outputs.skip != 'true'
+        id: merge
+        run: |
+          set -uo pipefail
+          message="merge: bring in upstream T3 Code main (${{ steps.fetch.outputs.count }} commits)"
+          if git merge --no-ff -q -m "$message" upstream/main; then
+            echo "conflicted=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U | tee "$RUNNER_TEMP/conflicts.txt"
+            echo "conflicted=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check clean merge
+        if: steps.merge.outputs.conflicted == 'false'
+        id: gate
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          vp install --frozen-lockfile
+          vp run i18n:check
+          vpr check
+
+      - name: Resolve with Claude
+        if: steps.merge.outputs.conflicted == 'true' || steps.gate.outcome == 'failure'
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          claude_args: >-
+            --model claude-opus-5-5
+            --max-turns 400
+            --allowedTools Bash,Read,Edit,Write,Glob,Grep
+          prompt: |
+            You are finishing a merge of upstream T3Code (pingdotgg/t3code main, ${{ steps.fetch.outputs.upstream_sha }})
+            into the D3 Code fork, on branch ${{ steps.plan.outputs.branch }} in the current directory.
+            Read AGENTS.md first. The fork's own features (D3 flavor via T3CODE_APP_FLAVOR=d3 and
+            buildAppFlavor in packages/shared/src/appFlavor, bots, thread board, status summary,
+            companion gadgets) must keep working; upstream's changes must all land.
+
+            State: ${{ steps.merge.outputs.conflicted == 'true' && 'the merge stopped with conflicts (diff3 markers) in the files listed in ${{ runner.temp }}/conflicts.txt. MERGE_HEAD is set.' || 'the merge committed cleanly, but `vp run i18n:check` or `vpr check` fails. Fix it in a follow-up commit on top of the merge.' }}
+
+            Rules:
+            - Never rebase, reset, or rewrite history. Never push; the workflow pushes and opens the PR.
+            - If MERGE_HEAD is set, finish with `git commit --no-edit` so the result is one merge
+              commit whose second parent is upstream main. Later fixes go in normal commits.
+            - Prefer upstream's version of anything the fork did not change on purpose. Never drop a
+              fork feature to make a conflict go away.
+            - Do not edit .repos/.
+
+            Known hotspots:
+            - apps/server/src/binCli.ts: keep upstream's lazy subcommand descriptors and re-apply the
+              fork's flavor gating on top.
+            - apps/server/src/ws.ts: keep upstream's RPC groups plus the fork's bots, thread board and
+              status summary handlers.
+            - Every MCP tool served by McpHttpServer (servedToolkitRegistration) needs an entry in
+              packages/shared/src/t3McpToolPresentation.ts and packages/client-runtime/src/t3ToolSummary.ts.
+            - i18n catalogs in apps/web and apps/mobile: keep both sides' keys and append new ones; verify
+              with `node scripts/i18n-check.ts`.
+            - pnpm-lock.yaml: never hand-merge. Take upstream's file, then run `vp install` to regenerate it.
+            - apps/server/src/provider/agentContextBudget.json must equal the measured values: run
+              `vp test run apps/server/src/provider/AgentContextBudget.test.ts` and copy what it reports.
+
+            When done, run `vp install`, `vp run i18n:check` and `vpr check`, plus `vp test run <files>`
+            for the test files next to code you changed. Fix what fails. Leave the tree clean.
+            Finally write a short markdown summary for the PR (files you resolved and how, anything you
+            were unsure about, checks you ran and their results) to ${{ runner.temp }}/claude-summary.md.
+
+      - name: Check merge state
+        if: steps.merge.outputs.conflicted == 'true' || steps.gate.outcome == 'failure'
+        id: state
+        run: |
+          if test -e "$(git rev-parse --git-path MERGE_HEAD)"; then
+            echo "::error::Conflicts remain unresolved; nothing was pushed. Merge by hand or rerun."
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "committed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify result
+        if: steps.state.outputs.committed == 'true'
+        id: verify
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor upstream/main HEAD || { echo "::error::upstream main is not in HEAD."; exit 1; }
+          git merge-base --is-ancestor origin/main HEAD || { echo "::error::HEAD dropped main."; exit 1; }
+          if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ':!.repos'; then echo "::error::Conflict markers remain."; exit 1; fi
+          vp install --frozen-lockfile
+          vp run i18n:check
+          vpr check
+
+      - name: Push and open PR
+        if: steps.gate.outcome == 'success' || steps.state.outputs.committed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.D3_SYNC_TOKEN }}
+          BRANCH: ${{ steps.plan.outputs.branch }}
+          COUNT: ${{ steps.fetch.outputs.count }}
+          UPSTREAM_SHA: ${{ steps.fetch.outputs.upstream_sha }}
+          CONFLICTED: ${{ steps.merge.outputs.conflicted }}
+          GATE: ${{ steps.gate.outcome }}
+          CLAUDE: ${{ steps.claude.outcome }}
+          VERIFY: ${{ steps.verify.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "::error::D3_SYNC_TOKEN is not set."; exit 1; }
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+
+          body="$RUNNER_TEMP/body.md"
+          draft=()
+          {
+            echo "Merges upstream T3 Code main (\`${UPSTREAM_SHA:0:10}\`, $COUNT commits) into the fork."
+            echo
+            if [[ "$CONFLICTED" == false && "$GATE" == success ]]; then
+              echo "The merge was clean and passed \`vp run i18n:check\` and \`vpr check\`."
+            else
+              if [[ "$CONFLICTED" == true ]]; then
+                echo "The merge conflicted in:"
+                echo
+                sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/conflicts.txt"
+              else
+                echo "The merge was clean but failed \`vp run i18n:check\` or \`vpr check\`."
+              fi
+              echo
+              echo "Claude resolved it (step: $CLAUDE). Re-check after Claude: **$VERIFY**."
+              if [[ -s "$RUNNER_TEMP/claude-summary.md" ]]; then
+                echo
+                echo "### Claude's notes"
+                echo
+                cat "$RUNNER_TEMP/claude-summary.md"
+              fi
+            fi
+            grown=$(git show "origin/main:$BUDGET" | jq -r --slurpfile head "$BUDGET" '
+              to_entries[] | select($head[0][.key] != null and $head[0][.key] > .value)
+              | "- \(.key): \(.value) -> \($head[0][.key])"' || true)
+            if [[ -n "$grown" ]]; then
+              echo
+              echo "Agent context grew; the Agent context budget check needs the \`agent-context-increase\` label:"
+              echo
+              echo "$grown"
+            fi
+            echo
+            echo "Merge with a merge commit, not squash or rebase, to keep upstream history. Run: $RUN_URL"
+          } > "$body"
+          if [[ "$CONFLICTED" == true || "$GATE" != success ]] && [[ "$VERIFY" != success ]]; then
+            draft=(--draft)
+          fi
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            --title "merge: bring in upstream T3 Code main ($(date -u +%F))" --body-file "$body" "${draft[@]}"
+
+      - name: Fail when Claude could not finish the merge
+        if: steps.state.outputs.committed == 'false'
+        run: exit 1
