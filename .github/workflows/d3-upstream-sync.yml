@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: d3-upstream-sync
@@ -52,8 +53,9 @@ jobs:
           echo "branch=sync/upstream-$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
       # actions/checkout's credential cleanup fails on the orphaned gitlinks in
-      # .repos (see d3-check.yml). Both remotes are blob-less partial clones;
-      # git fetches the blobs a merge touches from whichever remote has them.
+      # .repos (see d3-check.yml). Only origin is a blob-less promisor: git sends
+      # each lazy blob batch whole, and a remote missing any one blob rejects it.
+      # Upstream's full fetch brings only what main lacks.
       - name: Fetch
         if: steps.plan.outputs.skip != 'true'
         id: fetch
@@ -62,12 +64,8 @@ jobs:
           git init -q .
           git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           git remote add upstream "$UPSTREAM_URL"
-          for remote in origin upstream; do
-            git config "remote.$remote.promisor" true
-            git config "remote.$remote.partialclonefilter" blob:none
-          done
           git fetch -q --no-tags --filter=blob:none origin main
-          git fetch -q --no-tags --filter=blob:none upstream main
+          git fetch -q --no-tags --no-filter upstream main
           if git merge-base --is-ancestor upstream/main origin/main; then
             echo "::notice::Already up to date with upstream."
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -101,9 +99,12 @@ jobs:
           message="merge: bring in upstream T3 Code main (${{ steps.fetch.outputs.count }} commits)"
           if git merge --no-ff -q -m "$message" upstream/main; then
             echo "conflicted=false" >> "$GITHUB_OUTPUT"
-          else
+          elif test -e "$(git rev-parse --git-path MERGE_HEAD)"; then
             git diff --name-only --diff-filter=U | tee "$RUNNER_TEMP/conflicts.txt"
             echo "conflicted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::git merge failed without leaving a merge to resolve."
+            exit 1
           fi
 
       - name: Check clean merge
@@ -156,7 +157,8 @@ jobs:
               packages/shared/src/t3McpToolPresentation.ts and packages/client-runtime/src/t3ToolSummary.ts.
             - i18n catalogs in apps/web and apps/mobile: keep both sides' keys and append new ones; verify
               with `node scripts/i18n-check.ts`.
-            - pnpm-lock.yaml: never hand-merge. Take upstream's file, then run `vp install` to regenerate it.
+            - pnpm-lock.yaml: never hand-merge. Take upstream's file, then run
+              `vp install --no-frozen-lockfile` to regenerate it (CI=true freezes it otherwise).
             - apps/server/src/provider/agentContextBudget.json must equal the measured values: run
               `vp test run apps/server/src/provider/AgentContextBudget.test.ts` and copy what it reports.
 
@@ -168,9 +170,21 @@ jobs:
       - name: Check merge state
         if: steps.merge.outputs.conflicted == 'true' || steps.gate.outcome == 'failure'
         id: state
+        # Anything here would push a branch that is not a merge of both mains, so nothing is pushed.
         run: |
+          problem=""
           if test -e "$(git rev-parse --git-path MERGE_HEAD)"; then
-            echo "::error::Conflicts remain unresolved; nothing was pushed. Merge by hand or rerun."
+            problem="Conflicts remain unresolved."
+          elif test -n "$(git status --porcelain)"; then
+            git status --short
+            problem="Uncommitted changes would not reach the PR."
+          elif ! git merge-base --is-ancestor upstream/main HEAD; then
+            problem="upstream main is not in HEAD."
+          elif ! git merge-base --is-ancestor origin/main HEAD; then
+            problem="HEAD dropped main (rebased or reset)."
+          fi
+          if test -n "$problem"; then
+            echo "::error::$problem Nothing was pushed. Merge by hand or rerun."
             echo "committed=false" >> "$GITHUB_OUTPUT"
           else
             echo "committed=true" >> "$GITHUB_OUTPUT"
@@ -182,13 +196,6 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          if test -n "$(git status --porcelain)"; then
-            git status --short
-            echo "::error::Uncommitted changes would not reach the PR."
-            exit 1
-          fi
-          git merge-base --is-ancestor upstream/main HEAD || { echo "::error::upstream main is not in HEAD."; exit 1; }
-          git merge-base --is-ancestor origin/main HEAD || { echo "::error::HEAD dropped main."; exit 1; }
           if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ':!.repos'; then echo "::error::Conflict markers remain."; exit 1; fi
           vp install --frozen-lockfile
           vp run i18n:check

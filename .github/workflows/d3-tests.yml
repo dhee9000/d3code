@@ -48,7 +48,7 @@ jobs:
   test:
     name: Test
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
+    if: ${{ !cancelled() && github.repository != 'pingdotgg/t3code' && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -99,7 +99,7 @@ jobs:
   test_web:
     name: Test Web ${{ matrix.shard }}
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test_web != 'false' }}
+    if: ${{ !cancelled() && github.repository != 'pingdotgg/t3code' && needs.changes.outputs.test_web != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -144,7 +144,7 @@ jobs:
   test_server:
     name: Test Server ${{ matrix.shard }}
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test_server != 'false' }}
+    if: ${{ !cancelled() && github.repository != 'pingdotgg/t3code' && needs.changes.outputs.test_server != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
