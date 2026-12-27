@@ -17,7 +17,7 @@ import {
   type GadgetControl,
   type GadgetGesture,
   type GadgetSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { T, msg, useGT, useMessages } from "gt-react";
 import {

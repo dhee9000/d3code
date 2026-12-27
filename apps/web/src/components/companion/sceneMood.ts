@@ -1,4 +1,4 @@
-import type { CompanionDisplayMood } from "@t3tools/contracts";
+import type { CompanionDisplayMood } from "@t3tools/contracts/companionDisplay";
 
 import type { BoardTone } from "./boardState";
 

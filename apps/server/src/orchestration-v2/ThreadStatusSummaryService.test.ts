@@ -14,18 +14,14 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestClock from "effect/testing/TestClock";
-import {
-  EnvironmentId,
-  EventId,
-  MessageId,
-  type OrchestrationV2Run,
-  type OrchestrationV2StoredEvent,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  RunId,
-  ThreadId,
-  type ThreadStatusSummaryResult,
-} from "@t3tools/contracts";
+import { EnvironmentId, EventId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2StoredEvent,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ThreadStatusSummaryResult } from "@t3tools/contracts/threadStatusSummary";
 import type { ThreadStatusSummaryGenerationInput } from "@t3tools/provider-core/server/textGeneration";
 
 import * as ServerConfig from "../config.ts";

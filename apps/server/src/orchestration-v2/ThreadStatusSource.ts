@@ -1,13 +1,11 @@
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type OrchestrationV2StoredEvent,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
-  type ThreadId,
-  ThreadStatusSummaryError,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2StoredEvent,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ThreadStatusSummaryError } from "@t3tools/contracts/threadStatusSummary";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

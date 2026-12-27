@@ -1,22 +1,24 @@
+import {
+  formatExpiresInLabel,
+  formatRelativeTimeLabel,
+} from "@t3tools/client-runtime/relative-time";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthAccessWriteScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthAccessWriteScope,
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
   GADGET_NAME_MAX_LENGTH,
   type Gadget,
   type GadgetPairingCode,
   type GadgetPermissions,
   type GadgetSettings,
   type GadgetUpdateInput,
-  type ProjectId,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { CheckIcon, ChevronDownIcon, CpuIcon, PlusIcon } from "lucide-react";
 import { T, Var, getMessages, msg, part, plural, useGT, useMessages } from "gt-react";
 
@@ -33,7 +35,6 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { cn } from "../../lib/utils";
-import { formatExpiresInLabel, formatRelativeTimeLabel } from "../../timestampFormat";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
@@ -196,7 +197,7 @@ function LastSeenLabel({ lastSeenAt }: { readonly lastSeenAt: string }) {
   const gt = useGT();
   const m = useMessages();
   const nowMs = useNowSecond();
-  return gt`Last seen ${{ time: formatRelativeTimeLabel(lastSeenAt, nowMs, m) }}`;
+  return gt`Last seen ${{ time: formatRelativeTimeLabel(lastSeenAt, m, nowMs) }}`;
 }
 
 function RenameGadgetDialog({

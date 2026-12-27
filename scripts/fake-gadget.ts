@@ -10,12 +10,16 @@ import {
   type GadgetDeviceMessage,
   GadgetPairResult,
   GadgetServerMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Command, Flag } from "effect/cli";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Socket from "effect/socket/Socket";
 
 const decodeServerMessage = Schema.decodeUnknownEffect(Schema.fromJsonString(GadgetServerMessage));

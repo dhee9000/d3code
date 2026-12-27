@@ -1,6 +1,10 @@
 import * as TypeSafeClient from "@effect/ai-typesafe/TypeSafeClient";
 import * as TypeSafeDecisionModel from "@effect/ai-typesafe/TypeSafeDecisionModel";
-import type { ThreadBoardActivity, ThreadBoardColumn, ThreadBoardDomain } from "@t3tools/contracts";
+import type {
+  ThreadBoardActivity,
+  ThreadBoardColumn,
+  ThreadBoardDomain,
+} from "@t3tools/contracts/threadBoard";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Decision from "effect/ai/Decision";
 import * as DecisionModel from "effect/ai/DecisionModel";
@@ -10,7 +14,8 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../serverSettings.ts";

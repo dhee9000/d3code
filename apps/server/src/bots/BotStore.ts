@@ -1,4 +1,5 @@
-import { Bot, BotError, BotId, type BotSaveInput, type ThreadId } from "@t3tools/contracts";
+import { BotId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { Bot, BotError, type BotSaveInput } from "@t3tools/contracts/bots";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";

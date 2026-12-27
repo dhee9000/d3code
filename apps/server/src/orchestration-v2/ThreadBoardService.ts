@@ -1,14 +1,15 @@
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isListedThreadLineage,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadShell,
-  type RunId,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   type ThreadBoardColumn,
   ThreadBoardError,
   type ThreadBoardFrame,
   type ThreadBoardPlacement,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadBoard";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

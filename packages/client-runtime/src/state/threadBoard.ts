@@ -1,4 +1,5 @@
-import type { ThreadBoardFrame, ThreadBoardPlacement, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadBoardFrame, ThreadBoardPlacement } from "@t3tools/contracts/threadBoard";
 
 /** One environment's board as its frames add up. */
 export interface ThreadBoardView {
