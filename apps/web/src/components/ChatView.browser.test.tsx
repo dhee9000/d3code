@@ -1928,9 +1928,11 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
     ],
     {
       keybindings: [
-        // D3 Code binds this chord by default where Ctrl is the mod key.
-        ...DEFAULT_RESOLVED_KEYBINDINGS.filter(
-          ({ command }) => command !== "thread.previousAttention",
+        // D3 Code binds this chord by default where Ctrl is the mod key; a missing default returns.
+        ...DEFAULT_RESOLVED_KEYBINDINGS.map((binding) =>
+          binding.command === "thread.previousAttention"
+            ? { ...binding, shortcut: { ...binding.shortcut, altKey: true } }
+            : binding,
         ),
         {
           command: "chat.citeSelection",
