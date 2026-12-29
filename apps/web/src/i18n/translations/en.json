@@ -12990,5 +12990,11 @@
   "e01f09d4c5ab6cc2": [["count", "plural", { "one": ["Saved ", ["count"], " bot"], "other": ["Saved ", ["count"], " bots"] }]],
   "15d3673ecb30d4c8": [["count", "plural", { "one": ["Tried to save ", ["count"], " bot"], "other": ["Tried to save ", ["count"], " bots"] }]],
   "36fc88f4455adccd": [["count", "plural", { "one": ["Summarized ", ["count"], " thread's status"], "other": ["Summarized ", ["count"], " threads' status"] }]],
-  "37f062b0351c52d8": [["count", "plural", { "one": ["Tried to summarize ", ["count"], " thread's status"], "other": ["Tried to summarize ", ["count"], " threads' status"] }]]
+  "37f062b0351c52d8": [["count", "plural", { "one": ["Tried to summarize ", ["count"], " thread's status"], "other": ["Tried to summarize ", ["count"], " threads' status"] }]],
+  "e328824ac5246ebe": ["Runs on ", ["app"]],
+  "066fc6d3db129702": ["On this machine: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Not linked",
+  "a483407528cdc650": ["Linked · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Linked · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " run on this one machine."]
 }

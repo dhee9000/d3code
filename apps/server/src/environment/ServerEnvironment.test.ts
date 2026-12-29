@@ -263,6 +263,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
     }),
   );
 
+  it.effect(
+    "names the other flavor's environment installed in the same home, and no flavor of its own",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const home = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-server-environment-home-test-",
+        });
+        const read = Effect.gen(function* () {
+          const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
+          return yield* serverEnvironment.getDescriptor;
+        }).pipe(
+          Effect.provide(layerServerEnvironment(`${home}/.t3`)),
+          Effect.provideService(HostProcess.HomeDirectory, home),
+        );
+
+        const alone = yield* read;
+        expect(alone.flavor).toBeUndefined();
+        expect(alone.sameMachineEnvironments).toBeUndefined();
+
+        yield* fileSystem.makeDirectory(`${home}/.d3/userdata`, { recursive: true });
+        yield* fileSystem.writeFileString(
+          `${home}/.d3/userdata/environment-id`,
+          "d3-environment\n",
+        );
+        expect((yield* read).sameMachineEnvironments).toEqual([
+          { environmentId: "d3-environment", flavor: "d3" },
+        ]);
+      }),
+  );
+
   it.effect("persists the environment id across service restarts", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

@@ -13778,5 +13778,11 @@
   "e01f09d4c5ab6cc2": [["count", "plural", { "one": [["count"], " Bot gespeichert"], "other": [["count"], " Bots gespeichert"] }]],
   "15d3673ecb30d4c8": [["count", "plural", { "one": ["Versucht, ", ["count"], " Bot zu speichern"], "other": ["Versucht, ", ["count"], " Bots zu speichern"] }]],
   "36fc88f4455adccd": [["count", "plural", { "one": ["Status von ", ["count"], " Thread zusammengefasst"], "other": ["Status von ", ["count"], " Threads zusammengefasst"] }]],
-  "37f062b0351c52d8": [["count", "plural", { "one": ["Versucht, den Status von ", ["count"], " Thread zusammenzufassen"], "other": ["Versucht, den Status von ", ["count"], " Threads zusammenzufassen"] }]]
+  "37f062b0351c52d8": [["count", "plural", { "one": ["Versucht, den Status von ", ["count"], " Thread zusammenzufassen"], "other": ["Versucht, den Status von ", ["count"], " Threads zusammenzufassen"] }]],
+  "e328824ac5246ebe": ["Läuft auf ", ["app"]],
+  "066fc6d3db129702": ["Auf diesem Rechner: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Nicht verknüpft",
+  "a483407528cdc650": ["Verknüpft · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Verknüpft · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " laufen auf diesem einen Rechner."]
 }

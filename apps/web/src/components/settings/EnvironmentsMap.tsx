@@ -16,6 +16,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { PeerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
 import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { appFlavorName, OFFICIAL_APP_FLAVOR_ID } from "@t3tools/shared/appFlavor";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { useGT, useMessages, plural, part, n } from "gt-react";
@@ -87,6 +88,7 @@ import {
   fleetFocusRects,
   fleetLinkAction,
   fleetLinkOffer,
+  fleetMachineView,
   fleetMoreNodeId,
   fleetNeighborhood,
   fleetNodesInBox,
@@ -113,6 +115,7 @@ import {
   type FleetRect,
   type FleetRouteEdge,
   type FleetRouteState,
+  type FleetSharedMachine,
   type FleetStack,
   type FleetViewTransform,
   isLinkEdge,
@@ -138,6 +141,7 @@ import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
 import { SettingsSearchTarget } from "./settingsLayout";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { T3Wordmark } from "../T3Wordmark";
 import { isPressMove } from "~/lib/pressPointer";
 
 type GT = ReturnType<typeof useGT>;
@@ -310,7 +314,14 @@ function useFleetGraph() {
     const connected = environment.connection.phase === "connected";
     const active = connected ? Option.getOrNull(prepared[index] ?? Option.none()) : null;
     const offersLinks = offersLinkedEnvironments(environment.serverConfig);
+    const descriptor = environment.serverConfig?.environment;
     return {
+      ...(descriptor === undefined
+        ? {}
+        : {
+            flavor: descriptor.flavor ?? OFFICIAL_APP_FLAVOR_ID,
+            sameMachine: descriptor.sameMachineEnvironments ?? [],
+          }),
       environmentId: environment.environmentId,
       label: environment.label,
       machine: machineById.get(environment.environmentId)?.machine ?? null,
@@ -339,19 +350,21 @@ function useFleetGraph() {
               : { state: "loading" },
     };
   });
-  const graph = buildFleetGraph({
-    clientLabel: isElectron ? gt`This device` : gt`This browser`,
-    environments: inputs,
-    connectMachines: machines
-      .filter((machine) => machine.connectOnly)
-      .map((machine) => ({
-        environmentId: machine.environmentId,
-        label: machine.label,
-        machine: machine.machine,
-        availability: connect.get(machine.environmentId)?.availability ?? "checking",
-      })),
-    now: DateTime.makeUnsafe(nowMinute),
-  });
+  const graph = fleetMachineView(
+    buildFleetGraph({
+      clientLabel: isElectron ? gt`This device` : gt`This browser`,
+      environments: inputs,
+      connectMachines: machines
+        .filter((machine) => machine.connectOnly)
+        .map((machine) => ({
+          environmentId: machine.environmentId,
+          label: machine.label,
+          machine: machine.machine,
+          availability: connect.get(machine.environmentId)?.availability ?? "checking",
+        })),
+      now: DateTime.makeUnsafe(nowMinute),
+    }),
+  );
   return { graph, environments, connectProblem };
 }
 
@@ -1214,6 +1227,25 @@ function environmentStatusText(
         },
       )}`;
   }
+}
+
+/** How the servers sharing a machine are linked to each other: worst news first. */
+function sharedMachineText(shared: FleetSharedMachine, gt: GT, m: Messages): string {
+  const link = shared.links.toSorted(byTrouble)[0];
+  if (link === undefined) return gt({ context: "two apps on one machine" })`Not linked`;
+  const access = m(accessConfig[link.link.access].label);
+  return linkNeedsAttention(link.health)
+    ? gt({
+        context: "two apps on one machine",
+      })`Linked · ${{ access }} · ${{ health: healthLabel(link.health, gt) }}`
+    : gt({ context: "two apps on one machine" })`Linked · ${{ access }}`;
+}
+
+function sharedMachineSpoken(shared: FleetSharedMachine, gt: GT, m: Messages): string {
+  const apps = shared.residents
+    .flatMap((resident) => (resident.flavor === null ? [] : [appFlavorName(resident.flavor)]))
+    .join(", ");
+  return gt`On this machine: ${{ apps }}. ${{ linked: sharedMachineText(shared, gt, m) }}`;
 }
 
 function connectAvailabilityText(
@@ -2203,6 +2235,7 @@ const FleetScene = memo(function FleetScene({
                 [
                   node.label,
                   spoken,
+                  ...(node.shared === undefined ? [] : [sharedMachineSpoken(node.shared, gt, m)]),
                   ...routes.map(
                     (edge) =>
                       `${edge.routeLabel ?? routeKindLabel(edge.routeKind, gt)}: ${routeStateLabel(edge.state, gt)}`,
@@ -2250,6 +2283,29 @@ const FleetScene = memo(function FleetScene({
                 >
                   {status}
                 </span>
+                {node.shared === undefined ? null : (
+                  <span className="mt-0.5 flex min-w-0 items-center gap-1 text-2xs leading-4 text-muted-foreground">
+                    {node.shared.residents.map((resident) =>
+                      resident.flavor === null ? null : (
+                        <T3Wordmark
+                          key={resident.environmentId}
+                          aria-hidden
+                          flavor={resident.flavor}
+                          className="w-3.5 shrink-0 text-foreground/80"
+                        />
+                      ),
+                    )}
+                    <span
+                      className={cn(
+                        "min-w-0 truncate",
+                        node.shared.links.some((edge) => linkNeedsAttention(edge.health)) &&
+                          healthTone(node.shared.links.toSorted(byTrouble)[0]!.health),
+                      )}
+                    >
+                      {sharedMachineText(node.shared, gt, m)}
+                    </span>
+                  </span>
+                )}
               </span>
             </button>
             {handle !== undefined && node.linking === "ready" ? (

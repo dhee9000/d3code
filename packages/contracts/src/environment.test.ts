@@ -14,6 +14,17 @@ const descriptor = {
 } as const;
 
 describe("ExecutionEnvironmentDescriptor", () => {
+  it("reads a server that names no flavor as official, and drops an unreadable one", () => {
+    const official = decodeDescriptor(descriptor);
+    expect(official.flavor).toBeUndefined();
+    expect(official.sameMachineEnvironments).toBeUndefined();
+    const sameMachineEnvironments = [{ environmentId: "environment-2", flavor: "t3" }];
+    const flavored = decodeDescriptor({ ...descriptor, flavor: "d3", sameMachineEnvironments });
+    expect(flavored.flavor).toBe("d3");
+    expect(flavored.sameMachineEnvironments).toEqual(sameMachineEnvironments);
+    expect(decodeDescriptor({ ...descriptor, flavor: 3 }).flavor).toBeUndefined();
+  });
+
   it("decodes old, recognized and future manual installation descriptors", () => {
     expect(decodeDescriptor(descriptor).capabilities.serverInstallation).toBeUndefined();
     for (const installation of [

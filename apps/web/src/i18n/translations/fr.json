@@ -13583,5 +13583,11 @@
   "e01f09d4c5ab6cc2": [["count", "plural", { "one": [["count"], " bot enregistré"], "other": [["count"], " bots enregistrés"] }]],
   "15d3673ecb30d4c8": [["count", "plural", { "one": ["Tentative d’enregistrer ", ["count"], " bot"], "other": ["Tentative d’enregistrer ", ["count"], " bots"] }]],
   "36fc88f4455adccd": [["count", "plural", { "one": ["État de ", ["count"], " fil résumé"], "other": ["État de ", ["count"], " fils résumé"] }]],
-  "37f062b0351c52d8": [["count", "plural", { "one": ["Tentative de résumer l’état de ", ["count"], " fil"], "other": ["Tentative de résumer l’état de ", ["count"], " fils"] }]]
+  "37f062b0351c52d8": [["count", "plural", { "one": ["Tentative de résumer l’état de ", ["count"], " fil"], "other": ["Tentative de résumer l’état de ", ["count"], " fils"] }]],
+  "e328824ac5246ebe": ["Fonctionne sur ", ["app"]],
+  "066fc6d3db129702": ["Sur cette machine : ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Non lié",
+  "a483407528cdc650": ["Lié · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Lié · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " fonctionnent sur cette même machine."]
 }

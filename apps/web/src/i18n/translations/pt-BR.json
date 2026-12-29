@@ -13484,5 +13484,11 @@
   "e01f09d4c5ab6cc2": [["count", "plural", { "one": [["count"], " bot salvo"], "other": [["count"], " bots salvos"] }]],
   "15d3673ecb30d4c8": [["count", "plural", { "one": ["Tentou salvar ", ["count"], " bot"], "other": ["Tentou salvar ", ["count"], " bots"] }]],
   "36fc88f4455adccd": [["count", "plural", { "one": ["Status de ", ["count"], " conversa resumido"], "other": ["Status de ", ["count"], " conversas resumido"] }]],
-  "37f062b0351c52d8": [["count", "plural", { "one": ["Tentou resumir o status de ", ["count"], " conversa"], "other": ["Tentou resumir o status de ", ["count"], " conversas"] }]]
+  "37f062b0351c52d8": [["count", "plural", { "one": ["Tentou resumir o status de ", ["count"], " conversa"], "other": ["Tentou resumir o status de ", ["count"], " conversas"] }]],
+  "e328824ac5246ebe": ["Executa no ", ["app"]],
+  "066fc6d3db129702": ["Nesta máquina: ", ["apps"], ". ", ["linked"]],
+  "b36c6925b2f239d4": "Não vinculado",
+  "a483407528cdc650": ["Vinculado · ", ["access"], " · ", ["health"]],
+  "f3213733b66e1075": ["Vinculado · ", ["access"]],
+  "36d360c4ff7daa2e": [["apps"], " são executados nesta mesma máquina."]
 }
