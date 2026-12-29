@@ -2,8 +2,9 @@ import {
   OrchestratorMcpFailure,
   OrchestratorMcpThreadStatusInput,
   OrchestratorMcpThreadStatusResult,
-} from "@t3tools/contracts";
-import { Tool, Toolkit } from "effect/ai";
+} from "@t3tools/contracts/orchestratorMcp";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadStatusSummaryService from "../../../orchestration-v2/ThreadStatusSummaryService.ts";

@@ -1,12 +1,11 @@
 import { assert, it } from "@effect/vitest";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   GADGET_DEFAULT_SETTINGS,
   type GadgetBinding,
   type GadgetCapabilities,
   type GadgetPhase,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 
 import * as GadgetService from "./GadgetService.ts";
 

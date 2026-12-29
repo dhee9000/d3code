@@ -1,4 +1,4 @@
-import type { CompanionDisplay, CompanionDisplayBlock } from "@t3tools/contracts";
+import type { CompanionDisplay, CompanionDisplayBlock } from "@t3tools/contracts/companionDisplay";
 import { CheckIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";

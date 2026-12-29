@@ -1,6 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Digest is effectful; hashing a token stays a plain function.
 import * as NodeCrypto from "node:crypto";
 
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   GADGET_DEFAULT_SETTINGS,
   GADGET_PAIRING_CODE_LENGTH,
@@ -13,8 +14,7 @@ import {
   type GadgetPairingCode,
   GadgetPermissions,
   GadgetSettings,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";

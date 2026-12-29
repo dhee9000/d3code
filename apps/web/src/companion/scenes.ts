@@ -1,4 +1,5 @@
-import type { CompanionDisplayMood, CompanionScene } from "@t3tools/contracts";
+import type { CompanionDisplayMood } from "@t3tools/contracts/companionDisplay";
+import type { CompanionScene } from "@t3tools/contracts/settings";
 
 /** Which of the app's theme colors a glyph is drawn in. */
 export type SceneInk = "ink" | "accent" | "warn" | "good" | "faint";

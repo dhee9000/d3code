@@ -1,4 +1,4 @@
-import type { KeybindingCommand } from "@t3tools/contracts";
+import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 import { msg, useGT, useMessages } from "gt-react";
 import { gamepadBindingKey } from "../../gamepad/gamepadProfiles";
 import { type GamepadController, useGamepadController } from "../../gamepad/useGamepadController";

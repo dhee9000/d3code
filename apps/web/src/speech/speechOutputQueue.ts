@@ -1,5 +1,5 @@
 import type { SpeechPlayback } from "@t3tools/client-runtime/read-aloud";
-import type { ReadAloudSettings } from "@t3tools/contracts";
+import type { ReadAloudSettings } from "@t3tools/contracts/readAloud";
 
 export interface SpokenLine {
   readonly id: number;

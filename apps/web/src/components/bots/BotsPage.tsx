@@ -5,13 +5,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  BOT_DOCUMENT_MAX_LENGTH,
-  BOT_NAME_MAX_LENGTH,
-  type Bot,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { BOT_DOCUMENT_MAX_LENGTH, BOT_NAME_MAX_LENGTH, type Bot } from "@t3tools/contracts/bots";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BotIcon, PlusIcon } from "lucide-react";
