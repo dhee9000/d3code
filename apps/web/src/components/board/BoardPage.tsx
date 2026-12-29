@@ -6,12 +6,12 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import {
-  BoardView,
-  type ThreadBoardActivity,
-  type ThreadBoardColumn,
-  type ThreadBoardDomain,
-} from "@t3tools/contracts";
+import { BoardView } from "@t3tools/contracts/settings";
+import type {
+  ThreadBoardActivity,
+  ThreadBoardColumn,
+  ThreadBoardDomain,
+} from "@t3tools/contracts/threadBoard";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";

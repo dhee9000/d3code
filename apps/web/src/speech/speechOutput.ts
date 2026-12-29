@@ -46,7 +46,7 @@ const output = createSpeechOutput({
   },
   server: (text, settings, signal) => {
     warmReadAloud(settings);
-    return environmentPlayback(text, settings, signal);
+    return environmentPlayback(text, settings, signal, () => new Audio());
   },
 });
 

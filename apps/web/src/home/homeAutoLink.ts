@@ -2,11 +2,14 @@ import { useAtomValue } from "@effect/atom-react";
 import { connectionRoutes, routeHttpBaseUrl } from "@t3tools/client-runtime/connection";
 import { linkableMachines, offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AuthAccessWriteScope, EnvironmentId, type PeerLinkCreateInput } from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkCreateInput } from "@t3tools/contracts/peerLink";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { getMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";

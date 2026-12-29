@@ -1,4 +1,4 @@
-import type { GamepadBinding } from "@t3tools/contracts";
+import type { GamepadBinding } from "@t3tools/contracts/settings";
 import { useMessages } from "gt-react";
 import {
   ArrowDownIcon,

@@ -1,5 +1,7 @@
-import { BotListResult, BotSaveInput, Bot, OrchestratorMcpFailure } from "@t3tools/contracts";
-import { Tool, Toolkit } from "effect/ai";
+import { BotListResult, BotSaveInput, Bot } from "@t3tools/contracts/bots";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as BotStore from "../../../bots/BotStore.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";

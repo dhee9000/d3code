@@ -1,4 +1,5 @@
-import type { GamepadBinding, GamepadBindings, KeybindingCommand } from "@t3tools/contracts";
+import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
+import type { GamepadBinding, GamepadBindings } from "@t3tools/contracts/settings";
 
 export interface ControllerGuideState {
   readonly voice: "idle" | "listening" | "transcribing";

@@ -1,11 +1,9 @@
+import { type EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
-  type EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  OrchestratorMcpThreadStatus,
   type OrchestratorMcpFailure,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+  OrchestratorMcpThreadStatus,
+} from "@t3tools/contracts/orchestratorMcp";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

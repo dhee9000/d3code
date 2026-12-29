@@ -1,4 +1,5 @@
-import { EnvironmentId, type PeerLinkCreateInput } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkCreateInput } from "@t3tools/contracts/peerLink";
 import * as Result from "effect/Result";
 import { getMessages } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";

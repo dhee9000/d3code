@@ -1,4 +1,4 @@
-import type { GamepadBindings } from "@t3tools/contracts";
+import type { GamepadBindings } from "@t3tools/contracts/settings";
 import { useSyncExternalStore } from "react";
 
 import { useClientSettings } from "../hooks/useSettings";

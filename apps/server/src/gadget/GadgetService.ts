@@ -1,6 +1,12 @@
 import {
   CommandId,
   EnvironmentId,
+  MessageId,
+  type ProjectId,
+  type RuntimeRequestId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   type Gadget,
   GADGET_ASK_MAX_LENGTH,
   gadgetGestureAllows,
@@ -26,11 +32,7 @@ import {
   type GadgetSettings,
   type GadgetThreadRow,
   type GadgetUpdateInput,
-  MessageId,
-  type ProjectId,
-  type RuntimeRequestId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 import { type AgentAwarenessPhase, projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

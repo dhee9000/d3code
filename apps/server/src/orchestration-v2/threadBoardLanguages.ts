@@ -1,4 +1,4 @@
-import { THREAD_BOARD_MAX_LANGUAGES } from "@t3tools/contracts";
+import { THREAD_BOARD_MAX_LANGUAGES } from "@t3tools/contracts/threadBoard";
 
 const LANGUAGE_EXTENSIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
   TypeScript: ["ts", "tsx", "mts", "cts"],

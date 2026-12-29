@@ -1,4 +1,4 @@
-import { CompanionScene } from "@t3tools/contracts";
+import { CompanionScene } from "@t3tools/contracts/settings";
 import { msg, useGT, useMessages } from "gt-react";
 
 import { SCENE_SWATCH } from "../../companion/scenes";
