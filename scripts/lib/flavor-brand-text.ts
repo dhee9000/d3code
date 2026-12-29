@@ -21,9 +21,13 @@ export function flavorBrandText(text: string, flavor: AppFlavor): string {
     text
       .replaceAll("T3 Code", flavor.baseName)
       .replaceAll(LETTER_T, FLAVOR_LETTERS[flavor.id] ?? LETTER_T)
-      // A command quoted in copy: `t3 serve`, `t3`. Only after what copy puts before one: minified
-      // code writes strings in backticks, and `id:\`t3\`` is the official flavor's id, not copy.
-      .replace(/(?<=[\s\\>"'])`t3(?=[ `])/gu, `\`${flavor.cliName}`)
+      // A command with arguments, `t3 serve`, is only ever copy or a label, wherever it sits.
+      .replaceAll("`t3 ", `\`${flavor.cliName} `)
+      // A bare `t3` is also code in minified output (`id:\`t3\``, `owner:\`t3\``), so it is renamed only
+      // where copy puts one: after space, quote, tag, bracket or CJK punctuation, as a compiled
+      // translation's code span (`c:`), or as a JSX child. Code naming this app's command uses
+      // `buildAppFlavor.cliName` instead.
+      .replace(/(?<=[\s\\>"'(、。「（]|\bc:|\bchildren:)`t3`/gu, `\`${flavor.cliName}\``)
   );
 }
 
