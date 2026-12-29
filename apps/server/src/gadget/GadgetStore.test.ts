@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { GADGET_DEFAULT_SETTINGS } from "@t3tools/contracts";
+import { GADGET_DEFAULT_SETTINGS } from "@t3tools/contracts/gadget";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

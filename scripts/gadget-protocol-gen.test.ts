@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { GadgetDeviceMessage, GadgetServerMessage } from "@t3tools/contracts";
+import { GadgetDeviceMessage, GadgetServerMessage } from "@t3tools/contracts/gadget";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

@@ -1,4 +1,5 @@
-import type { CompanionDisplayMood, CompanionScene } from "@t3tools/contracts";
+import type { CompanionDisplayMood } from "@t3tools/contracts/companionDisplay";
+import type { CompanionScene } from "@t3tools/contracts/settings";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import {

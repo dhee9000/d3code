@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { appFlavorName, OFFICIAL_APP_FLAVOR_ID } from "@t3tools/shared/appFlavor";
 import { useGT } from "gt-react";
 import type { ComponentProps, ReactNode } from "react";

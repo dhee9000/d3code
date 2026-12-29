@@ -1,10 +1,6 @@
-import {
-  BotError,
-  type BotOpenChatInput,
-  type BotOpenChatResult,
-  CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-} from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { BotError, type BotOpenChatInput, type BotOpenChatResult } from "@t3tools/contracts/bots";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

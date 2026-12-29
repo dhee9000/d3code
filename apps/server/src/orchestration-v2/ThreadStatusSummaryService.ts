@@ -1,11 +1,13 @@
-import {
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  type TextGenerationError,
-  type ThreadStatusPhase,
-  type ThreadStatusSummaryError,
-  type ThreadStatusSummaryResult,
-} from "@t3tools/contracts";
+import type { TextGenerationError } from "@t3tools/contracts/git";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  ThreadStatusPhase,
+  ThreadStatusSummaryError,
+  ThreadStatusSummaryResult,
+} from "@t3tools/contracts/threadStatusSummary";
 import { formatThreadTitleContext } from "@t3tools/provider-core/server/threadTitleContext";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

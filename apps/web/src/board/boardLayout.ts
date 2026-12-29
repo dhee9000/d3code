@@ -1,12 +1,12 @@
+import type { BoardView } from "@t3tools/contracts/settings";
 import {
-  type BoardView,
   THREAD_BOARD_ACTIVITIES,
   THREAD_BOARD_COLUMNS,
   THREAD_BOARD_DOMAINS,
   type ThreadBoardActivity,
   type ThreadBoardColumn,
   type ThreadBoardDomain,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadBoard";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 
 import { type BoardRow, type BoardTone, TONE_RANK } from "../components/companion/boardState";

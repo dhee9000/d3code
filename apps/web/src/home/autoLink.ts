@@ -3,7 +3,9 @@ import {
   linkBatchFailureLabel,
   linkWithMintedCode,
 } from "@t3tools/client-runtime/link-batch";
-import type { AuthMcpClientAccess, EnvironmentId, PeerLinkCreateInput } from "@t3tools/contracts";
+import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkCreateInput } from "@t3tools/contracts/peerLink";
 import * as Result from "effect/Result";
 import { msg } from "gt-react";
 

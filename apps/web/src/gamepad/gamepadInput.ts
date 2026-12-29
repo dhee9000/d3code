@@ -1,9 +1,5 @@
-import type {
-  GamepadBinding,
-  GamepadBindings,
-  KeybindingCommand,
-  KeybindingShortcut,
-} from "@t3tools/contracts";
+import type { KeybindingCommand, KeybindingShortcut } from "@t3tools/contracts/keybindings";
+import type { GamepadBinding, GamepadBindings } from "@t3tools/contracts/settings";
 import { EVENT_CODE_SHORTCUT_KEYS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { getMessages, msg } from "gt-react";
 

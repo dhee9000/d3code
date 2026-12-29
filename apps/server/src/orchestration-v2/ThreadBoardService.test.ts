@@ -1,12 +1,14 @@
 import { assert, it } from "@effect/vitest";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2StoredEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import {
-  type OrchestrationV2StoredEvent,
-  type OrchestrationV2ThreadShell,
   THREAD_BOARD_ACTIVITIES,
   THREAD_BOARD_DOMAINS,
   type ThreadBoardFrame,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadBoard";
 import * as DecisionModel from "effect/ai/DecisionModel";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -3,7 +3,7 @@ import {
   DEFAULT_GAMEPAD_BINDINGS,
   type GamepadBinding,
   type GamepadBindings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { type M, msg } from "gt-react";
 
 export type GamepadInput = Pick<GamepadBinding, "button" | "axis">;
