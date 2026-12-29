@@ -1,4 +1,5 @@
 import * as NodeWS from "@effect/platform-node/NodeWS";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   GADGET_PAIRING_CODE_PATH,
   GADGET_REVOKE_PATH,
@@ -7,15 +8,17 @@ import {
   GadgetPairingCode,
   type GadgetPermissions,
   type GadgetServerMessage,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { T3_HOME } from "../e2e.config.ts";
 import { pairGadget, runGadget } from "../fake-gadget.ts";

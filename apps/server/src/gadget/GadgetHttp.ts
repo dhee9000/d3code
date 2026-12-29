@@ -1,6 +1,5 @@
+import { AuthAccessWriteScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
-  AuthAccessWriteScope,
-  AuthOrchestrationOperateScope,
   GADGET_LIST_PATH,
   GADGET_MAX_FRAME_BYTES,
   GADGET_PAIR_PATH,
@@ -16,14 +15,16 @@ import {
   GadgetPairRequest,
   type GadgetServerMessage,
   GadgetUpdateInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as Socket from "effect/socket/Socket";
 

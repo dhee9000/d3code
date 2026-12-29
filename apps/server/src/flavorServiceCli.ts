@@ -1,7 +1,8 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { Command, GlobalFlag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 
 import packageJson from "../package.json" with { type: "json" };
 import { projectLocationFlags, resolveCliAuthConfig } from "./cli/config.ts";

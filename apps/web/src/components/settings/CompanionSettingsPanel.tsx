@@ -1,10 +1,6 @@
-import {
-  DEFAULT_GAMEPAD_BINDINGS,
-  type GamepadBinding,
-  type KeybindingCommand,
-  READ_ALOUD_LABELS,
-  STATIC_KEYBINDING_COMMANDS,
-} from "@t3tools/contracts";
+import { type KeybindingCommand, STATIC_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
+import { READ_ALOUD_LABELS } from "@t3tools/contracts/readAloud";
+import { DEFAULT_GAMEPAD_BINDINGS, type GamepadBinding } from "@t3tools/contracts/settings";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Gamepad2Icon,

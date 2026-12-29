@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { CompanionDisplay } from "@t3tools/contracts";
+import type { CompanionDisplay } from "@t3tools/contracts/companionDisplay";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 
 import { useThreadSummaryRoute } from "../home/useThreadSummaryRoute";

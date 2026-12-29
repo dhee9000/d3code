@@ -36,11 +36,11 @@ import {
   GadgetLedShow,
   GadgetPhase,
   type GadgetServerMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gadget";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { Command } from "effect/cli";
+import * as Command from "effect/cli/Command";
 
 export const GADGET_PROTOCOL_HEADER_PATH = "firmware/core/include/gadget/protocol_gen.h";
 export const GADGET_PROTOCOL_FIXTURES_PATH = "firmware/core/tests/fixtures/frames.json";

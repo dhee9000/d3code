@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadId, ThreadStatusSummaryInput } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadStatusSummaryInput } from "@t3tools/contracts/threadStatusSummary";
 
 export interface ThreadSummaryRoute {
   /** The environment the client asks. */
