@@ -994,7 +994,8 @@ void gadget_app_hint(gadget_app_t *app, char *out, size_t cap) {
     append(out, cap, "Sending...");
   } else if (app->model.conn != GADGET_CONN_ONLINE || row->stale) {
     append(out, cap, "Offline. Actions are paused.");
-  } else if (row->phase == GADGET_PHASE_APPROVAL && app->model.can_respond) {
+  } else if (row->phase == GADGET_PHASE_APPROVAL && row->request[0] != '\0' &&
+             app->model.can_respond) {
     const char *approve = label_of(board, GADGET_IN_APPROVE, NULL);
     const char *decline = label_of(board, GADGET_IN_DECLINE, NULL);
     if (approve != NULL && decline != NULL) {

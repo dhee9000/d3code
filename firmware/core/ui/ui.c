@@ -370,7 +370,8 @@ void ui_hold_is_back(gadget_ui_t *ui, lv_obj_t *target) {
 int ui_actions(const gadget_ui_t *ui, const gadget_row_t *row, ui_action_t out[2]) {
   const gadget_model_t *model = &ui->app->model;
   int count = 0;
-  if (row->phase == GADGET_PHASE_APPROVAL && model->can_respond) {
+  // A row with no request key, as for a linked environment's thread, cannot be answered here.
+  if (row->phase == GADGET_PHASE_APPROVAL && row->request[0] != '\0' && model->can_respond) {
     out[count++] = (ui_action_t){"Decline", UI_BAD, GADGET_IN_DECLINE, true};
     out[count++] = (ui_action_t){"Approve", UI_GOOD, GADGET_IN_APPROVE, true};
     return count;
