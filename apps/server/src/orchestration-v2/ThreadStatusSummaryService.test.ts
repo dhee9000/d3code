@@ -461,7 +461,8 @@ it.effect(
         yield* publishRun(boxRun);
         yield* TestClock.adjust("10 seconds");
         assert.lengthOf(state.generations, 1);
-        yield* TestClock.adjust("25 seconds");
+        // Exactly to the refresh: going past it could fire the timeouts on its real HTTP read.
+        yield* TestClock.adjust("20 seconds");
         assert.deepStrictEqual(yield* Queue.take(results), {
           threadId: BOX_THREAD.threadId,
           title: "Deploy the box",
